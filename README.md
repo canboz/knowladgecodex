@@ -13,11 +13,32 @@ Open http://localhost:3000. Edit `src/app/(marketing)/page.tsx` to update the ho
 
 Application code lives in `src/`. The `@/*` import alias maps to `src/*`.
 
+## Authentication
+
+Clerk authentication uses `@clerk/nextjs` with the shadcn theme from `@clerk/ui`.
+Copy `.env.example` to `.env.local` and set the publishable and secret keys from
+the existing Clerk application `app_3NVxBqc07CdbW9r76qATHlSVkrW`. Do not commit
+`.env.local` or expose `CLERK_SECRET_KEY` through a `NEXT_PUBLIC_` variable.
+
+The root layout provides Clerk context and account controls. Catch-all pages at
+`/sign-in` and `/sign-up` render Clerk components inside Suspense boundaries.
+The Next.js 16 proxy at `src/proxy.ts` establishes Clerk authentication context.
+Dashboard, knowledge base details, and quiz pages require authentication in their
+server-rendered content via `auth.protect()` inside Suspense. Landing, pricing, and
+auth pages remain public. After authentication, the fallback destination is `/dashboard`.
+
+Page authentication does not replace resource ownership and subscription checks:
+future queries, services, and Server Actions must verify these on the server.
+No subscription plans or business operations are implemented yet.
+
 ## Project structure
 
 ```text
 src/
   app/
+    (auth)/
+      sign-in/[[...sign-in]]/page.tsx        # /sign-in and nested auth steps
+      sign-up/[[...sign-up]]/page.tsx        # /sign-up and nested auth steps
     (marketing)/
       page.tsx                              # /
       pricing/page.tsx                      # /pricing
@@ -28,6 +49,7 @@ src/
       quiz/page.tsx                         # /quiz
     layout.tsx                              # Root layout and UI providers
     globals.css
+  proxy.ts                                  # Clerk authentication context
   actions/                                  # Typed Server Actions for mutations
   components/
     shared/                                 # Reusable application components
@@ -44,9 +66,9 @@ src/
 ```
 
 Route groups do not appear in URLs and allow separate marketing and workspace
-layouts later. All pages currently render static placeholders. The workspace
-group does not enforce authentication yet; no data access or business operations
-are implemented. Empty layer directories contain `.gitkeep` files for version control.
+layouts later. Marketing and workspace pages currently render static placeholders.
+Workspace page content requires authentication; no data access or business operations are
+implemented. Empty layer directories contain `.gitkeep` files for version control.
 
 Keep route files focused on Server Component composition and server-side data
 retrieval through the query/service layers. Use services for business rules and

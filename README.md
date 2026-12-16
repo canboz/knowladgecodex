@@ -64,6 +64,19 @@ resources return the same response. Only title and description are writable;
 preserved. Success invalidates both the dashboard and details page, closes the
 dialog, displays a toast, and refreshes the UI. No schema migration is required.
 
+Cards provide Delete with a shadcn/ui confirmation dialog naming the collection
+and warning that all associated notes will be permanently deleted. Cancel is
+the initial focus target and sends no mutation request. The confirmation controls
+are disabled while deletion is pending, and failures keep the dialog available
+for retry. Success shows a notification and refreshes the dashboard and totals.
+
+The typed `deleteKnowledgeBase` Server Action verifies the Clerk session and
+validates a strict UUID-only payload. Its single database delete filters by both
+resource ID and authenticated owner ID. PostgreSQL's existing `ON DELETE CASCADE`
+foreign key removes child notes atomically. Missing and unowned resources return
+the same safe error. The dashboard and deleted details path are invalidated only
+after a successful deletion. No migration is required.
+
 The dashboard's async Server Component verifies Clerk authentication before
 retrieving knowledge bases inside a page-level Suspense boundary. A single
 owner-filtered left join groups notes by base, including zero-note bases, and
@@ -79,8 +92,9 @@ displayed as counters because those activities are not persisted yet.
 
 Run `npm run test:knowledge-bases` to test the actual action/service/query
 modules against isolated in-memory PostgreSQL with mocked Clerk/cache boundaries.
-The tests cover creation, editing, owner isolation, payload validation, safe
-failures, preserved notes/timestamps, and cache invalidation. They do not create
+The tests cover creation, editing, deletion, owner isolation, payload validation,
+safe failures, note cascade deletion, preserved unrelated records, updated totals,
+timestamps, and cache invalidation. They do not create
 Clerk users or write to Neon.
 
 ## Project structure

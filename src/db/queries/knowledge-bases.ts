@@ -18,6 +18,14 @@ export async function updateOwnedKnowledgeBase(userId: string, knowledgeBaseId: 
   return updated ?? null;
 }
 
+export async function deleteOwnedKnowledgeBase(userId: string, knowledgeBaseId: string) {
+  // Ownership and deletion are atomic; PostgreSQL cascades to associated notes.
+  const [deleted] = await getDb().delete(knowledgeBases)
+    .where(and(eq(knowledgeBases.id, knowledgeBaseId), eq(knowledgeBases.userId, userId)))
+    .returning({ id: knowledgeBases.id });
+  return deleted ?? null;
+}
+
 export async function selectKnowledgeBaseDashboard(userId: string): Promise<KnowledgeBaseDashboard> {
   const bases = await getDb().select({
     id: knowledgeBases.id,

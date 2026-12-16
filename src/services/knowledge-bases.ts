@@ -1,7 +1,7 @@
 import "server-only";
 
-import { insertKnowledgeBase, selectKnowledgeBaseDashboard, updateOwnedKnowledgeBase } from "@/db/queries/knowledge-bases";
-import type { CreateKnowledgeBaseInput, UpdateKnowledgeBaseInput } from "@/schemas/knowledge-base";
+import { deleteOwnedKnowledgeBase, insertKnowledgeBase, selectKnowledgeBaseDashboard, updateOwnedKnowledgeBase } from "@/db/queries/knowledge-bases";
+import type { CreateKnowledgeBaseInput, DeleteKnowledgeBaseInput, UpdateKnowledgeBaseInput } from "@/schemas/knowledge-base";
 
 // Caller must obtain userId from the verified Clerk session, never client input.
 export async function createKnowledgeBaseForUser(userId: string, input: CreateKnowledgeBaseInput) {
@@ -17,4 +17,8 @@ export async function updateKnowledgeBaseForUser(userId: string, input: UpdateKn
 
 export async function getKnowledgeBaseDashboard(userId: string) {
   return selectKnowledgeBaseDashboard(userId);
+}
+
+export async function deleteKnowledgeBaseForUser(userId: string, input: DeleteKnowledgeBaseInput) {
+  return deleteOwnedKnowledgeBase(userId, input.knowledgeBaseId);
 }

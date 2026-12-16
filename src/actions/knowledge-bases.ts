@@ -2,8 +2,8 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
-import { createKnowledgeBaseSchema, updateKnowledgeBaseSchema, type CreateKnowledgeBaseInput, type CreateKnowledgeBaseResult, type UpdateKnowledgeBaseInput, type UpdateKnowledgeBaseResult } from "@/schemas/knowledge-base";
-import { createKnowledgeBaseForUser, updateKnowledgeBaseForUser } from "@/services/knowledge-bases";
+import { createKnowledgeBaseSchema, deleteKnowledgeBaseSchema, updateKnowledgeBaseSchema, type CreateKnowledgeBaseInput, type CreateKnowledgeBaseResult, type DeleteKnowledgeBaseInput, type DeleteKnowledgeBaseResult, type UpdateKnowledgeBaseInput, type UpdateKnowledgeBaseResult } from "@/schemas/knowledge-base";
+import { createKnowledgeBaseForUser, deleteKnowledgeBaseForUser, updateKnowledgeBaseForUser } from "@/services/knowledge-bases";
 
 export async function createKnowledgeBase(input: CreateKnowledgeBaseInput): Promise<CreateKnowledgeBaseResult> {
   const { isAuthenticated, userId } = await auth();
@@ -57,4 +57,32 @@ export async function updateKnowledgeBase(input: UpdateKnowledgeBaseInput): Prom
   revalidatePath("/dashboard");
   revalidatePath(`/knowledge-bases/${updated.id}`);
   return { success: true, knowledgeBaseId: updated.id };
+}
+
+export async function deleteKnowledgeBase(input: DeleteKnowledgeBaseInput): Promise<DeleteKnowledgeBaseResult> {
+  const { isAuthenticated, userId } = await auth();
+  if (!isAuthenticated || !userId) {
+    return { success: false, code: "UNAUTHENTICATED", message: "Your session has expired. Please sign in again." };
+  }
+
+  const parsed = deleteKnowledgeBaseSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, code: "VALIDATION_ERROR", message: "Invalid knowledge base. Refresh the dashboard and try again." };
+  }
+
+  // Owners may delete their own resources on every current plan.
+  let deleted: { id: string } | null;
+  try {
+    deleted = await deleteKnowledgeBaseForUser(userId, parsed.data);
+  } catch {
+    return { success: false, code: "DELETE_FAILED", message: "We couldn’t delete your knowledge base. Please try again." };
+  }
+
+  if (!deleted) {
+    return { success: false, code: "NOT_FOUND", message: "This knowledge base is no longer available or you don’t have permission to delete it." };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/knowledge-bases/${deleted.id}`);
+  return { success: true, knowledgeBaseId: deleted.id };
 }

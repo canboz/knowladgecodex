@@ -9,8 +9,13 @@ export const updateKnowledgeBaseSchema = createKnowledgeBaseSchema.extend({
   knowledgeBaseId: z.uuid("Invalid knowledge base ID."),
 });
 
+export const deleteKnowledgeBaseSchema = z.strictObject({
+  knowledgeBaseId: z.uuid("Invalid knowledge base ID."),
+});
+
 export type CreateKnowledgeBaseInput = z.input<typeof createKnowledgeBaseSchema>;
 export type UpdateKnowledgeBaseInput = z.input<typeof updateKnowledgeBaseSchema>;
+export type DeleteKnowledgeBaseInput = z.input<typeof deleteKnowledgeBaseSchema>;
 export type KnowledgeBaseFieldErrors = Partial<Record<keyof CreateKnowledgeBaseInput, string[]>>;
 
 export type CreateKnowledgeBaseResult =
@@ -20,3 +25,7 @@ export type CreateKnowledgeBaseResult =
 export type UpdateKnowledgeBaseResult =
   | { success: true; knowledgeBaseId: string }
   | { success: false; code: "UNAUTHENTICATED" | "VALIDATION_ERROR" | "NOT_FOUND" | "UPDATE_FAILED"; message: string; fieldErrors?: Partial<Record<keyof UpdateKnowledgeBaseInput, string[]>> };
+
+export type DeleteKnowledgeBaseResult =
+  | { success: true; knowledgeBaseId: string }
+  | { success: false; code: "UNAUTHENTICATED" | "VALIDATION_ERROR" | "NOT_FOUND" | "DELETE_FAILED"; message: string };

@@ -52,6 +52,19 @@ shows a success toast, and refreshes the server-rendered list and totals.
 Failures retain the form values and show inline errors and a toast. Expired
 sessions send the user to `/sign-in`. Submission is disabled while pending.
 
+The dashboard's async Server Component verifies Clerk authentication before
+retrieving knowledge bases inside a page-level Suspense boundary. A single
+owner-filtered left join groups notes by base, including zero-note bases, and
+orders collections newest first. Card data contains only the display fields
+and per-base note count. Cards show title, description (or an empty-description
+fallback), note count, UTC creation date, and an explicit Open knowledge base link.
+The responsive grid uses one, two, or three columns; owners without collections
+see the creation empty state.
+
+All four summary cards derive from the same query result: total knowledge bases,
+total notes, bases with notes, and empty bases. Quiz and AI activity are not
+displayed as counters because those activities are not persisted yet.
+
 Run `npm run test:knowledge-bases` to test the actual action/service/query
 modules against isolated in-memory PostgreSQL with mocked Clerk/cache boundaries.
 The tests do not create Clerk users or write to Neon.

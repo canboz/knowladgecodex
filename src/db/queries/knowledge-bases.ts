@@ -1,0 +1,34 @@
+import "server-only";
+
+import { count, desc, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { knowledgeBases, notes, type NewKnowledgeBase } from "@/db/schema";
+import type { KnowledgeBaseDashboard } from "@/types/knowledge-base";
+
+export async function insertKnowledgeBase(values: Pick<NewKnowledgeBase, "userId" | "title" | "description">) {
+  const [created] = await getDb().insert(knowledgeBases).values(values).returning({ id: knowledgeBases.id });
+  if (!created) throw new Error("Knowledge base creation returned no row.");
+  return created;
+}
+
+export async function selectKnowledgeBaseDashboard(userId: string): Promise<KnowledgeBaseDashboard> {
+  const bases = await getDb().select({
+    id: knowledgeBases.id,
+    title: knowledgeBases.title,
+    description: knowledgeBases.description,
+    createdAt: knowledgeBases.createdAt,
+    noteCount: count(notes.id),
+  }).from(knowledgeBases)
+    .leftJoin(notes, eq(notes.knowledgeBaseId, knowledgeBases.id))
+    .where(eq(knowledgeBases.userId, userId))
+    .groupBy(knowledgeBases.id)
+    .orderBy(desc(knowledgeBases.createdAt), desc(knowledgeBases.id));
+
+  const populatedBaseCount = bases.filter(base => base.noteCount > 0).length;
+  return {
+    knowledgeBases: bases,
+    noteCount: bases.reduce((total, base) => total + base.noteCount, 0),
+    populatedBaseCount,
+    emptyBaseCount: bases.length - populatedBaseCount,
+  };
+}

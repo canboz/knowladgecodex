@@ -8,10 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "db:check": "node --conditions=react-server --import tsx scripts/check-database.ts",
+    "db:verify": "node --conditions=react-server --import tsx scripts/verify-database-schema.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "test:db-schema": "tsx --test tests/db/schema.test.ts"
+    "test:db-schema": "tsx --test tests/db/schema.test.ts",
+    "test:knowledge-bases": "tsx --test tests/actions/knowledge-bases.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -1,5 +1,5 @@
-import { BookOpen, FolderOpen, Plus, Sprout } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BookOpen, FolderOpen, Sprout } from "lucide-react";
+import { CreateKnowledgeBaseDialog } from "@/components/dashboard/create-knowledge-base-dialog";
 
 export function KnowledgeBaseEmptyState() {
   return (
@@ -11,8 +11,7 @@ export function KnowledgeBaseEmptyState() {
       </div>
       <h3 className="text-xl font-medium tracking-tight">Big ideas start with a little space.</h3>
       <p className="mb-6 mt-3 max-w-sm text-sm leading-6 text-stone-500">Your knowledge bases will live here. A home for the notes, discoveries, and ideas you want to keep.</p>
-      <Button disabled aria-describedby="creation-status" className="h-10 gap-2 px-4"><Plus className="size-4" />Create your first knowledge base</Button>
-      <p id="creation-status" className="mt-3 text-[11px] text-stone-400">Knowledge base creation is coming soon.</p>
+      <CreateKnowledgeBaseDialog label="Create your first knowledge base" />
       <div className="mt-7 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[10px] text-stone-400"><span className="flex items-center gap-1.5"><BookOpen className="size-3" />Keep ideas together</span><span className="flex items-center gap-1.5"><Sprout className="size-3" />Learn at your own pace</span></div>
     </div>
   );

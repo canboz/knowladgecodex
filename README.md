@@ -29,7 +29,32 @@ auth pages remain public. After authentication, the fallback destination is `/da
 
 Page authentication does not replace resource ownership and subscription checks:
 future queries, services, and Server Actions must verify these on the server.
-No subscription plans or business operations are implemented yet.
+No paid subscription plans or limits are configured yet. Knowledge base creation
+is included for all authenticated users; enforce future paid entitlements in the
+server action/service before database writes.
+
+## Create a knowledge base
+
+The dashboard provides a responsive shadcn/ui creation dialog with a required
+title (1–255 characters after trimming) and optional description (up to 10,000
+characters). Client validation provides immediate field feedback; the typed
+`createKnowledgeBase` Server Action validates the payload again with Zod and
+rejects unknown fields, including caller-supplied owner IDs.
+
+The action checks the active Clerk session and derives `userId` on the server.
+Business normalization lives in `src/services/knowledge-bases.ts`; inserts and
+owner-filtered dashboard reads live in `src/db/queries/knowledge-bases.ts`.
+Empty descriptions are stored as null. Database failures return safe messages
+without credentials or driver details.
+
+Successful creation invalidates `/dashboard`, closes and clears the dialog,
+shows a success toast, and refreshes the server-rendered list and totals.
+Failures retain the form values and show inline errors and a toast. Expired
+sessions send the user to `/sign-in`. Submission is disabled while pending.
+
+Run `npm run test:knowledge-bases` to test the actual action/service/query
+modules against isolated in-memory PostgreSQL with mocked Clerk/cache boundaries.
+The tests do not create Clerk users or write to Neon.
 
 ## Project structure
 
@@ -66,9 +91,9 @@ src/
 ```
 
 Route groups do not appear in URLs and allow separate marketing and workspace
-layouts later. Marketing and workspace pages currently render static placeholders.
-Workspace page content requires authentication; no data access or business operations are
-implemented. Empty layer directories contain `.gitkeep` files for version control.
+layouts. The dashboard reads the authenticated owner's knowledge bases and note
+count from Neon; creation uses a typed Server Action. Detail and quiz pages are
+still placeholders. Empty layer directories contain `.gitkeep` files for version control.
 
 Keep route files focused on Server Component composition and server-side data
 retrieval through the query/service layers. Use services for business rules and
@@ -115,6 +140,7 @@ to `drizzle/`. Generating a migration does not apply it to Neon.
 
 ```bash
 npm run db:check     # Read-only SELECT 1 through the application's database module
+npm run db:verify    # Read-only live catalog and applied migration verification
 npm run db:generate  # Generate SQL files after defining tables; does not apply them
 npm run db:migrate   # Apply reviewed migration files to DATABASE_URL
 npm run db:studio    # Open the local Drizzle database browser
@@ -129,6 +155,11 @@ Database creation and migrations are never run automatically during build or sta
 Schema tests use an isolated PGlite database and do not read `DATABASE_URL` or
 connect to Neon. They cover required fields, UUID defaults, ownership storage,
 relations, indexes, update timestamps, orphan prevention, and cascade deletion.
+Live verification compares columns against the application schema and checks
+primary keys, nonblank constraints, indexes, the cascade foreign key, and the
+applied migration hashes against local files. It prints catalog definitions,
+not credentials or application records. See `docs/database-migration-report.md`
+for the development database migration result.
 
 ## UI components
 

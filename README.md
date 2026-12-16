@@ -79,6 +79,57 @@ ownership, and subscription permissions. Future database and service modules
 should use `import "server-only"` to enforce the server boundary. Keep secrets
 in server-side environment variables. Refer to `AGENTS.md` for all project rules.
 
+## Database setup
+
+Drizzle ORM uses `@neondatabase/serverless` with the `neon-http` adapter. Add the
+connection string for your **Neon development branch** to `DATABASE_URL` in
+`.env.local`, including `sslmode=require`. Keep the value private; never prefix
+it with `NEXT_PUBLIC_`. Do not use an existing production database for development.
+
+The app and Drizzle Kit use Next.js environment loading, including `.env.local`
+and environment-specific files. Existing process environment variables take
+precedence. The URL is validated with Zod without printing credentials.
+
+`src/db/index.ts` exports the server-only `getDb()` function. It initializes a
+shared Drizzle client on first use. Import it only from Server Components,
+queries, services, or Server Actions; authenticate and check ownership and
+subscription permissions before accessing user data. Public pages do not
+require database credentials until database access is used.
+
+Table exports live in `src/db/schema/index.ts`. `knowledge_bases` stores the
+authenticated owner's Clerk user ID as text; `notes.knowledge_base_id` references
+its UUID primary key with `ON DELETE CASCADE`. Both tables generate UUID IDs and
+timezone-aware creation/update timestamps. The description is optional; title,
+owner, question, and answer are required and cannot contain only whitespace.
+Titles are limited to 255 characters. Composite indexes support owner/knowledge-base
+lookups ordered by creation time. Drizzle relations expose a base's `notes` and
+a note's `knowledgeBase`; select and insert types are exported with the tables.
+
+`updatedAt` is refreshed by Drizzle's `$onUpdate` callback when updates omit it.
+Direct SQL updates must set `updated_at` explicitly; there is no database trigger.
+Ownership and subscription checks still belong in server queries/actions; the
+owner column alone does not enforce authorization.
+
+`drizzle.config.ts` configures PostgreSQL and writes generated migration files
+to `drizzle/`. Generating a migration does not apply it to Neon.
+
+```bash
+npm run db:check     # Read-only SELECT 1 through the application's database module
+npm run db:generate  # Generate SQL files after defining tables; does not apply them
+npm run db:migrate   # Apply reviewed migration files to DATABASE_URL
+npm run db:studio    # Open the local Drizzle database browser
+npm run test:db-schema # Test migrations and constraints in in-memory PostgreSQL
+```
+
+The connection check uses Node's `react-server` condition to run the same
+`server-only` module from a local TypeScript script. Its output omits the URL,
+password, and raw driver errors. It verifies connectivity, not which Neon branch
+the URL belongs to; select the development branch in Neon before copying it.
+Database creation and migrations are never run automatically during build or startup.
+Schema tests use an isolated PGlite database and do not read `DATABASE_URL` or
+connect to Neon. They cover required fields, UUID defaults, ownership storage,
+relations, indexes, update timestamps, orphan prevention, and cascade deletion.
+
 ## UI components
 
 shadcn/ui is configured in `components.json` with Tailwind CSS variables and Lucide icons.

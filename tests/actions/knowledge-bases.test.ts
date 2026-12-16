@@ -51,7 +51,7 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
   }
 
   const { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } = load("@/actions/knowledge-bases") as typeof import("../../src/actions/knowledge-bases");
-  const { getKnowledgeBaseDashboard } = load("@/services/knowledge-bases") as typeof import("../../src/services/knowledge-bases");
+  const { getKnowledgeBaseDashboard, getKnowledgeBaseDetailsForUser } = load("@/services/knowledge-bases") as typeof import("../../src/services/knowledge-bases");
 
   await t.test("rejects signed-out and pending sessions without writing", async () => {
     const signedOut = await createKnowledgeBase({ title: "Unauthorized" });
@@ -178,7 +178,7 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
     assert.equal(updated.createdAt.getTime(), base.createdAt.getTime());
     assert.ok(updated.updatedAt > oldTimestamp);
     assert.deepEqual(await db.select().from(schema.notes).where(eq(schema.notes.id, note.id)), [note]);
-    assert.deepEqual(revalidated.slice(invalidationsBefore), ["/dashboard", `/knowledge-bases/${base.id}`]);
+    assert.deepEqual(revalidated.slice(invalidationsBefore), ["/dashboard", `/knowledge-base/${base.id}`]);
     await updateKnowledgeBase({ knowledgeBaseId: base.id, title: "Updated title", description: "   " });
     const [cleared] = await db.select().from(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, base.id));
     assert.equal(cleared.description, null);
@@ -253,7 +253,7 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
     assert.equal(after.knowledgeBases.length, before.knowledgeBases.length - 1);
     assert.equal(after.noteCount, before.noteCount - 2);
     assert.equal(after.populatedBaseCount, before.populatedBaseCount - 1);
-    assert.deepEqual(revalidated.slice(invalidationsBefore), ["/dashboard", `/knowledge-bases/${base.id}`]);
+    assert.deepEqual(revalidated.slice(invalidationsBefore), ["/dashboard", `/knowledge-base/${base.id}`]);
     const again = await deleteKnowledgeBase({ knowledgeBaseId: base.id });
     assert.ok(!again.success && again.code === "NOT_FOUND");
     assert.equal(revalidated.length, invalidationsBefore + 2);
@@ -278,5 +278,49 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
     assert.deepEqual(await db.select().from(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, base.id)), [base]);
     assert.deepEqual(await db.select().from(schema.notes), notesBefore);
     assert.equal(revalidated.length, invalidationsBefore);
+  });
+
+  await t.test("details reject invalid IDs before database access", async () => {
+    failDatabase = true;
+    for (const id of ["", "invalid", "1 OR 1=1", "00000000-0000-0000-0000-not-a-uuid"]) {
+      assert.equal(await getKnowledgeBaseDetailsForUser(session.userId!, id), null);
+    }
+    failDatabase = false;
+  });
+
+  await t.test("details return no resource or notes for missing or other-owner IDs", async () => {
+    const [other] = await db.select().from(schema.knowledgeBases).where(eq(schema.knowledgeBases.userId, "user_other_owner"));
+    assert.equal(await getKnowledgeBaseDetailsForUser(session.userId!, other.id), null);
+    assert.equal(await getKnowledgeBaseDetailsForUser(session.userId!, randomUUID()), null);
+  });
+
+  await t.test("details return the owned base and only its notes in newest-first order", async () => {
+    const [base] = await db.insert(schema.knowledgeBases).values({ userId: session.userId!, title: "Details fixture", description: "Owner-only notes" }).returning();
+    const inserted = await db.insert(schema.notes).values([
+      { knowledgeBaseId: base.id, question: "Older question", answer: "Older answer", createdAt: new Date("2025-01-01T00:00:00Z") },
+      { knowledgeBaseId: base.id, question: "Newer question", answer: "Newer answer", createdAt: new Date("2026-01-01T00:00:00Z") },
+    ]).returning();
+    const details = await getKnowledgeBaseDetailsForUser(session.userId!, base.id);
+    assert.ok(details);
+    assert.equal(details.id, base.id);
+    assert.equal(details.title, base.title);
+    assert.equal(details.description, base.description);
+    assert.equal(details.notes.length, 2);
+    assert.deepEqual(details.notes.map(note => note.id), [inserted[1].id, inserted[0].id]);
+    assert.ok(details.notes.every(note => note.knowledgeBaseId === base.id));
+    assert.equal(details.notes[0].question, "Newer question");
+    assert.equal(details.notes[0].answer, "Newer answer");
+    assert.equal(details.createdAt.getTime(), base.createdAt.getTime());
+    assert.ok(!("userId" in details));
+  });
+
+  await t.test("details support empty bases and return not-found after deletion", async () => {
+    const [base] = await db.insert(schema.knowledgeBases).values({ userId: session.userId!, title: "Empty details" }).returning();
+    const details = await getKnowledgeBaseDetailsForUser(session.userId!, base.id);
+    assert.ok(details);
+    assert.deepEqual(details.notes, []);
+    assert.equal(details.description, null);
+    await deleteKnowledgeBase({ knowledgeBaseId: base.id });
+    assert.equal(await getKnowledgeBaseDetailsForUser(session.userId!, base.id), null);
   });
 });

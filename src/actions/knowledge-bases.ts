@@ -55,7 +55,7 @@ export async function updateKnowledgeBase(input: UpdateKnowledgeBaseInput): Prom
   }
 
   revalidatePath("/dashboard");
-  revalidatePath(`/knowledge-bases/${updated.id}`);
+  revalidatePath(`/knowledge-base/${updated.id}`);
   return { success: true, knowledgeBaseId: updated.id };
 }
 
@@ -83,6 +83,6 @@ export async function deleteKnowledgeBase(input: DeleteKnowledgeBaseInput): Prom
   }
 
   revalidatePath("/dashboard");
-  revalidatePath(`/knowledge-bases/${deleted.id}`);
+  revalidatePath(`/knowledge-base/${deleted.id}`);
   return { success: true, knowledgeBaseId: deleted.id };
 }

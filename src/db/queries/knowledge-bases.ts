@@ -3,7 +3,16 @@ import "server-only";
 import { and, count, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { knowledgeBases, notes, type NewKnowledgeBase } from "@/db/schema";
-import type { KnowledgeBaseDashboard } from "@/types/knowledge-base";
+import type { KnowledgeBaseDashboard, KnowledgeBaseDetails } from "@/types/knowledge-base";
+
+export async function selectOwnedKnowledgeBaseDetails(userId: string, knowledgeBaseId: string): Promise<KnowledgeBaseDetails | null> {
+  const result = await getDb().query.knowledgeBases.findFirst({
+    columns: { id: true, title: true, description: true, createdAt: true, updatedAt: true },
+    where: and(eq(knowledgeBases.id, knowledgeBaseId), eq(knowledgeBases.userId, userId)),
+    with: { notes: { orderBy: [desc(notes.createdAt), desc(notes.id)] } },
+  });
+  return result ?? null;
+}
 
 export async function insertKnowledgeBase(values: Pick<NewKnowledgeBase, "userId" | "title" | "description">) {
   const [created] = await getDb().insert(knowledgeBases).values(values).returning({ id: knowledgeBases.id });

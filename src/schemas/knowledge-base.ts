@@ -1,16 +1,18 @@
 import { z } from "zod";
 
+export const knowledgeBaseIdSchema = z.uuid("Invalid knowledge base ID.");
+
 export const createKnowledgeBaseSchema = z.strictObject({
   title: z.string().trim().min(1, "Enter a title.").max(255, "Use 255 characters or fewer."),
   description: z.string().trim().max(10_000, "Use 10,000 characters or fewer.").optional(),
 });
 
 export const updateKnowledgeBaseSchema = createKnowledgeBaseSchema.extend({
-  knowledgeBaseId: z.uuid("Invalid knowledge base ID."),
+  knowledgeBaseId: knowledgeBaseIdSchema,
 });
 
 export const deleteKnowledgeBaseSchema = z.strictObject({
-  knowledgeBaseId: z.uuid("Invalid knowledge base ID."),
+  knowledgeBaseId: knowledgeBaseIdSchema,
 });
 
 export type CreateKnowledgeBaseInput = z.input<typeof createKnowledgeBaseSchema>;

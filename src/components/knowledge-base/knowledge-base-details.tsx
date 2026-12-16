@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { ArrowLeft, BookOpen, FileText, FolderOpen, Plus, Sparkles, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import type { KnowledgeBaseDetails as Details } from "@/types/knowledge-base";
+
+function formattedDate(date: Date) {
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+export function KnowledgeBaseDetails({ knowledgeBase }: { knowledgeBase: Details }) {
+  const noteCount = knowledgeBase.notes.length;
+
+  return (
+    <main id="workspace-content" className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
+      <Link href="/dashboard#knowledge-bases" className="mb-8 inline-flex items-center gap-2 text-xs text-stone-500 hover:text-stone-900"><ArrowLeft className="size-3.5" />Back to knowledge bases</Link>
+      <header className="mb-8 border-b border-[#e5e2d8] pb-8">
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <span className="flex size-12 items-center justify-center rounded-xl bg-[#eceee2] text-[#7d8966]"><FolderOpen className="size-6" /></span>
+          <span className="flex items-center gap-2 rounded-full border border-[#dedfce] bg-[#eff1e7] px-3 py-1.5 text-xs text-[#768260]"><FileText className="size-3.5" />{noteCount} {noteCount === 1 ? "note" : "notes"}</span>
+        </div>
+        <p className="mb-3 text-[10px] font-semibold tracking-[0.17em] text-[#ac7554]">YOUR KNOWLEDGE BASE</p>
+        <h1 className="break-words text-3xl font-medium tracking-tight sm:text-4xl">{knowledgeBase.title}</h1>
+        <p className="mt-4 max-w-3xl whitespace-pre-wrap break-words text-sm leading-7 text-stone-500">{knowledgeBase.description || "A fresh space for your ideas. Add notes to start connecting the dots."}</p>
+        <p className="mt-4 text-[11px] text-stone-400">Created <time dateTime={knowledgeBase.createdAt.toISOString()}>{formattedDate(knowledgeBase.createdAt)}</time></p>
+        <div className="mt-6 flex flex-wrap gap-3" aria-describedby="knowledge-base-actions-status">
+          <Button disabled className="h-10 gap-2 px-4"><Plus className="size-4" />Add note</Button>
+          <Button disabled variant="outline" className="h-10 gap-2 px-4"><Zap className="size-4" />Start quiz</Button>
+          <Button disabled variant="outline" className="h-10 gap-2 px-4"><Sparkles className="size-4" />Generate notes with AI</Button>
+        </div>
+        <p id="knowledge-base-actions-status" className="mt-3 text-xs text-stone-500">Note creation, quizzes, and AI generation are coming soon.</p>
+      </header>
+
+      <section aria-labelledby="notes-title">
+        <div className="mb-5 flex items-center justify-between gap-3"><h2 id="notes-title" className="text-lg font-medium tracking-tight">Your notes <span className="ml-1 text-sm text-stone-400">({noteCount})</span></h2><span className="text-xs text-stone-400">Newest first</span></div>
+        {noteCount ? (
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            {knowledgeBase.notes.map(note => (
+              <Card key={note.id} className="min-w-0 gap-0 border border-[#e5e2d8] bg-[#fffefb] p-6 ring-0">
+                <p className="mb-3 text-[10px] font-semibold tracking-[0.13em] text-[#ac7554]">QUESTION</p>
+                <h3 className="whitespace-pre-wrap break-words text-base font-medium leading-7">{note.question}</h3>
+                <div className="my-5 border-t border-[#eeeae0] pt-5"><p className="mb-3 text-[10px] font-semibold tracking-[0.13em] text-[#7d8966]">ANSWER</p><p className="whitespace-pre-wrap break-words text-sm leading-7 text-stone-600">{note.answer}</p></div>
+                <p className="text-[10px] text-stone-400">Added <time dateTime={note.createdAt.toISOString()}>{formattedDate(note.createdAt)}</time></p>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <div className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-[#dcd9ce] bg-[#f8f7f2] px-5 py-12 text-center">
+            <span className="mb-5 rounded-xl bg-[#eceee2] p-4 text-[#8d9877]"><BookOpen className="size-7" /></span>
+            <h3 className="text-xl font-medium tracking-tight">No notes yet.</h3>
+            <p className="mt-3 max-w-sm text-sm leading-6 text-stone-500">Your questions, discoveries, and ideas will live here. A little knowledge goes a long way.</p>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

@@ -15,7 +15,7 @@ export function KnowledgeBaseList({ knowledgeBases }: { knowledgeBases: Knowledg
             <h3 className="break-words text-base font-medium tracking-tight">{base.title}</h3>
             <p className="mb-5 mt-2 line-clamp-3 break-words text-xs leading-6 text-stone-500">{base.description || "A fresh space for your ideas."}</p>
             <p className="mt-auto border-t border-stone-100 pt-3 text-[10px] text-stone-500">Created <time dateTime={base.createdAt.toISOString()}>{base.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time></p>
-            <Link href={`/knowledge-bases/${base.id}`} aria-label={`Open knowledge base: ${base.title}`} className={buttonVariants({ variant: "outline", className: "mt-4 w-full gap-2" })}>Open knowledge base <ArrowUpRight className="size-3.5" /></Link>
+            <Link href={`/knowledge-base/${base.id}`} aria-label={`Open knowledge base: ${base.title}`} className={buttonVariants({ variant: "outline", className: "mt-4 w-full gap-2" })}>Open knowledge base <ArrowUpRight className="size-3.5" /></Link>
             <div className="mt-2 flex flex-wrap justify-end gap-2">
               <KnowledgeBaseDialog mode="edit" knowledgeBase={{ id: base.id, title: base.title, description: base.description }} />
               <DeleteKnowledgeBaseDialog knowledgeBase={{ id: base.id, title: base.title }} />

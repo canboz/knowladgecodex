@@ -90,6 +90,25 @@ All four summary cards derive from the same query result: total knowledge bases,
 total notes, bases with notes, and empty bases. Quiz and AI activity are not
 displayed as counters because those activities are not persisted yet.
 
+## Knowledge base details
+
+`/knowledge-base/[id]` renders the owner's collection and its notes from a Server
+Component inside an explicit page-level Suspense boundary. Authentication runs
+before resource retrieval. UUID validation prevents invalid route values from
+reaching PostgreSQL; the relational query filters by both resource and Clerk
+owner ID before returning the collection and its notes, ordered newest first.
+No owner ID is accepted from the client. Malformed, nonexistent, deleted, and
+other-owner resources all render the same segment-specific not-found view.
+Signed-out visitors are redirected to `/sign-in`.
+
+The details view displays the title, optional description, creation date, note
+count, and each question/answer pair, with an empty state for collections without
+notes. Add note, Start quiz, and Generate notes with AI buttons are present but
+disabled with a Coming soon explanation until those workflows are implemented.
+Old `/knowledge-bases/[knowledgeBaseId]` links remain protected and redirect to
+the singular canonical route. Cards, navigation, and mutation invalidation use
+the new route.
+
 Run `npm run test:knowledge-bases` to test the actual action/service/query
 modules against isolated in-memory PostgreSQL with mocked Clerk/cache boundaries.
 The tests cover creation, editing, deletion, owner isolation, payload validation,
@@ -110,8 +129,11 @@ src/
       pricing/page.tsx                      # /pricing
     (workspace)/
       dashboard/page.tsx                    # /dashboard
+      knowledge-base/[id]/
+        page.tsx                            # /knowledge-base/:id (owner-only details)
+        not-found.tsx                       # Invalid, missing, or unowned resources
       knowledge-bases/[knowledgeBaseId]/
-        page.tsx                            # /knowledge-bases/:knowledgeBaseId
+        page.tsx                            # Protected redirect to the canonical route
       quiz/page.tsx                         # /quiz
     layout.tsx                              # Root layout and UI providers
     globals.css
@@ -133,8 +155,9 @@ src/
 
 Route groups do not appear in URLs and allow separate marketing and workspace
 layouts. The dashboard reads the authenticated owner's knowledge bases and note
-count from Neon; creation uses a typed Server Action. Detail and quiz pages are
-still placeholders. Empty layer directories contain `.gitkeep` files for version control.
+count from Neon; creation uses a typed Server Action. Details render the owner's
+collection and notes. Quiz remains a placeholder. Empty layer directories contain
+`.gitkeep` files for version control.
 
 Keep route files focused on Server Component composition and server-side data
 retrieval through the query/service layers. Use services for business rules and

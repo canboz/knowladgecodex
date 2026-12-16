@@ -5,9 +5,18 @@ export const createKnowledgeBaseSchema = z.strictObject({
   description: z.string().trim().max(10_000, "Use 10,000 characters or fewer.").optional(),
 });
 
+export const updateKnowledgeBaseSchema = createKnowledgeBaseSchema.extend({
+  knowledgeBaseId: z.uuid("Invalid knowledge base ID."),
+});
+
 export type CreateKnowledgeBaseInput = z.input<typeof createKnowledgeBaseSchema>;
+export type UpdateKnowledgeBaseInput = z.input<typeof updateKnowledgeBaseSchema>;
 export type KnowledgeBaseFieldErrors = Partial<Record<keyof CreateKnowledgeBaseInput, string[]>>;
 
 export type CreateKnowledgeBaseResult =
   | { success: true; knowledgeBaseId: string }
   | { success: false; code: "UNAUTHENTICATED" | "VALIDATION_ERROR" | "CREATE_FAILED"; message: string; fieldErrors?: KnowledgeBaseFieldErrors };
+
+export type UpdateKnowledgeBaseResult =
+  | { success: true; knowledgeBaseId: string }
+  | { success: false; code: "UNAUTHENTICATED" | "VALIDATION_ERROR" | "NOT_FOUND" | "UPDATE_FAILED"; message: string; fieldErrors?: Partial<Record<keyof UpdateKnowledgeBaseInput, string[]>> };

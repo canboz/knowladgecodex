@@ -9,11 +9,13 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import ts from "typescript";
 import * as schema from "../../src/db/schema";
-import type { CreateKnowledgeBaseInput } from "../../src/schemas/knowledge-base";
+import type { CreateKnowledgeBaseInput, UpdateKnowledgeBaseInput } from "../../src/schemas/knowledge-base";
+import { eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 
 const requireModule = createRequire(import.meta.url);
 
-test("Create Knowledge Base action and owner-scoped queries", async (t) => {
+test("Knowledge Base mutations and owner-scoped queries", async (t) => {
   const client = new PGlite();
   t.after(async () => await client.close());
   const db = drizzle(client, { schema });
@@ -48,7 +50,7 @@ test("Create Knowledge Base action and owner-scoped queries", async (t) => {
     return exports;
   }
 
-  const { createKnowledgeBase } = load("@/actions/knowledge-bases") as typeof import("../../src/actions/knowledge-bases");
+  const { createKnowledgeBase, updateKnowledgeBase } = load("@/actions/knowledge-bases") as typeof import("../../src/actions/knowledge-bases");
   const { getKnowledgeBaseDashboard } = load("@/services/knowledge-bases") as typeof import("../../src/services/knowledge-bases");
 
   await t.test("rejects signed-out and pending sessions without writing", async () => {
@@ -118,6 +120,76 @@ test("Create Knowledge Base action and owner-scoped queries", async (t) => {
     const invalidationsBefore = revalidated.length;
     const result = await createKnowledgeBase({ title: "Database unavailable" });
     assert.ok(!result.success && result.code === "CREATE_FAILED");
+    assert.ok(!JSON.stringify(result).includes("secret"));
+    assert.equal(revalidated.length, invalidationsBefore);
+    failDatabase = false;
+  });
+
+  await t.test("edit rejects signed-out and pending sessions before database access", async () => {
+    const original = session;
+    failDatabase = true;
+    for (const userId of [null, "user_pending"]) {
+      session = { isAuthenticated: false, userId };
+      const result = await updateKnowledgeBase({ knowledgeBaseId: randomUUID(), title: "Unauthorized edit" });
+      assert.ok(!result.success && result.code === "UNAUTHENTICATED");
+    }
+    session = original;
+    failDatabase = false;
+  });
+
+  await t.test("edit validates UUIDs and fields and rejects injected ownership", async () => {
+    const invalidationsBefore = revalidated.length;
+    const before = await db.select().from(schema.knowledgeBases);
+    for (const input of [null, {}, { knowledgeBaseId: "invalid", title: "Title" },
+      { knowledgeBaseId: randomUUID(), title: " \n\t" },
+      { knowledgeBaseId: randomUUID(), title: "x".repeat(256) },
+      { knowledgeBaseId: randomUUID(), title: "Title", description: "x".repeat(10_001) },
+      { knowledgeBaseId: randomUUID(), title: "Title", userId: "user_other_owner" }]) {
+      const result = await updateKnowledgeBase(input as UpdateKnowledgeBaseInput);
+      assert.ok(!result.success && result.code === "VALIDATION_ERROR");
+    }
+    assert.deepEqual(await db.select().from(schema.knowledgeBases), before);
+    assert.equal(revalidated.length, invalidationsBefore);
+  });
+
+  await t.test("edit cannot change another owner's base and does not reveal its existence", async () => {
+    const [other] = await db.select().from(schema.knowledgeBases).where(eq(schema.knowledgeBases.userId, "user_other_owner"));
+    const invalidationsBefore = revalidated.length;
+    const forbidden = await updateKnowledgeBase({ knowledgeBaseId: other.id, title: "Attempted takeover" });
+    const missing = await updateKnowledgeBase({ knowledgeBaseId: randomUUID(), title: "Missing base" });
+    assert.ok(!forbidden.success && forbidden.code === "NOT_FOUND");
+    assert.equal(JSON.stringify(forbidden), JSON.stringify(missing));
+    const [unchanged] = await db.select().from(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, other.id));
+    assert.deepEqual(unchanged, other);
+    assert.equal(revalidated.length, invalidationsBefore);
+  });
+
+  await t.test("edit updates owned fields and timestamp, preserves notes, and invalidates both pages", async () => {
+    const oldTimestamp = new Date("2020-01-01T00:00:00Z");
+    const [base] = await db.insert(schema.knowledgeBases).values({ userId: session.userId!, title: "Original", description: "Original description", updatedAt: oldTimestamp }).returning();
+    const [note] = await db.insert(schema.notes).values({ knowledgeBaseId: base.id, question: "Keep this?", answer: "Yes." }).returning();
+    const invalidationsBefore = revalidated.length;
+    const result = await updateKnowledgeBase({ knowledgeBaseId: base.id, title: "  Updated title  ", description: "  Updated description  " });
+    assert.ok(result.success && result.knowledgeBaseId === base.id);
+    const [updated] = await db.select().from(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, base.id));
+    assert.equal(updated.title, "Updated title");
+    assert.equal(updated.description, "Updated description");
+    assert.equal(updated.userId, base.userId);
+    assert.equal(updated.createdAt.getTime(), base.createdAt.getTime());
+    assert.ok(updated.updatedAt > oldTimestamp);
+    assert.deepEqual(await db.select().from(schema.notes).where(eq(schema.notes.id, note.id)), [note]);
+    assert.deepEqual(revalidated.slice(invalidationsBefore), ["/dashboard", `/knowledge-bases/${base.id}`]);
+    await updateKnowledgeBase({ knowledgeBaseId: base.id, title: "Updated title", description: "   " });
+    const [cleared] = await db.select().from(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, base.id));
+    assert.equal(cleared.description, null);
+  });
+
+  await t.test("edit database failures return safe errors and do not invalidate pages", async () => {
+    const [base] = await db.select().from(schema.knowledgeBases);
+    const invalidationsBefore = revalidated.length;
+    failDatabase = true;
+    const result = await updateKnowledgeBase({ knowledgeBaseId: base.id, title: "Retry later" });
+    assert.ok(!result.success && result.code === "UPDATE_FAILED");
     assert.ok(!JSON.stringify(result).includes("secret"));
     assert.equal(revalidated.length, invalidationsBefore);
     failDatabase = false;

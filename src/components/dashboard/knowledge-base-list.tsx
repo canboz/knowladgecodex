@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, FileText, FolderOpen } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
+import { KnowledgeBaseDialog } from "@/components/dashboard/knowledge-base-dialog";
 import type { KnowledgeBaseSummary } from "@/types/knowledge-base";
 
 export function KnowledgeBaseList({ knowledgeBases }: { knowledgeBases: KnowledgeBaseSummary[] }) {
@@ -13,7 +14,10 @@ export function KnowledgeBaseList({ knowledgeBases }: { knowledgeBases: Knowledg
             <h3 className="break-words text-base font-medium tracking-tight">{base.title}</h3>
             <p className="mb-5 mt-2 line-clamp-3 break-words text-xs leading-6 text-stone-500">{base.description || "A fresh space for your ideas."}</p>
             <p className="mt-auto border-t border-stone-100 pt-3 text-[10px] text-stone-500">Created <time dateTime={base.createdAt.toISOString()}>{base.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time></p>
-            <Link href={`/knowledge-bases/${base.id}`} aria-label={`Open knowledge base: ${base.title}`} className={buttonVariants({ variant: "outline", className: "mt-4 w-full gap-2" })}>Open knowledge base <ArrowUpRight className="size-3.5" /></Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href={`/knowledge-bases/${base.id}`} aria-label={`Open knowledge base: ${base.title}`} className={buttonVariants({ variant: "outline", className: "min-w-0 flex-1 gap-2" })}>Open knowledge base <ArrowUpRight className="size-3.5" /></Link>
+              <KnowledgeBaseDialog mode="edit" knowledgeBase={{ id: base.id, title: base.title, description: base.description }} />
+            </div>
           </Card>
       ))}
     </div>

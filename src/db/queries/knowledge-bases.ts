@@ -1,6 +1,6 @@
 import "server-only";
 
-import { count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { knowledgeBases, notes, type NewKnowledgeBase } from "@/db/schema";
 import type { KnowledgeBaseDashboard } from "@/types/knowledge-base";
@@ -9,6 +9,13 @@ export async function insertKnowledgeBase(values: Pick<NewKnowledgeBase, "userId
   const [created] = await getDb().insert(knowledgeBases).values(values).returning({ id: knowledgeBases.id });
   if (!created) throw new Error("Knowledge base creation returned no row.");
   return created;
+}
+
+export async function updateOwnedKnowledgeBase(userId: string, knowledgeBaseId: string, values: Pick<NewKnowledgeBase, "title" | "description">) {
+  const [updated] = await getDb().update(knowledgeBases).set(values)
+    .where(and(eq(knowledgeBases.id, knowledgeBaseId), eq(knowledgeBases.userId, userId)))
+    .returning({ id: knowledgeBases.id });
+  return updated ?? null;
 }
 
 export async function selectKnowledgeBaseDashboard(userId: string): Promise<KnowledgeBaseDashboard> {

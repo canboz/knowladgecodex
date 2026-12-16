@@ -52,6 +52,18 @@ shows a success toast, and refreshes the server-rendered list and totals.
 Failures retain the form values and show inline errors and a toast. Expired
 sessions send the user to `/sign-in`. Submission is disabled while pending.
 
+Each knowledge base card also provides an Edit dialog populated from the latest
+server-rendered title and description. Create and Edit share
+`src/components/dashboard/knowledge-base-dialog.tsx`. Cancelling discards edits;
+failures retain entered values. The typed `updateKnowledgeBase` Server Action
+validates the UUID, title, and description and rejects unexpected fields.
+Its database update matches both the resource ID and authenticated Clerk user
+ID in one statement, so ownership is checked atomically. Missing and unowned
+resources return the same response. Only title and description are writable;
+`updatedAt` is refreshed by Drizzle, and owner, creation date, and notes are
+preserved. Success invalidates both the dashboard and details page, closes the
+dialog, displays a toast, and refreshes the UI. No schema migration is required.
+
 The dashboard's async Server Component verifies Clerk authentication before
 retrieving knowledge bases inside a page-level Suspense boundary. A single
 owner-filtered left join groups notes by base, including zero-note bases, and
@@ -67,7 +79,9 @@ displayed as counters because those activities are not persisted yet.
 
 Run `npm run test:knowledge-bases` to test the actual action/service/query
 modules against isolated in-memory PostgreSQL with mocked Clerk/cache boundaries.
-The tests do not create Clerk users or write to Neon.
+The tests cover creation, editing, owner isolation, payload validation, safe
+failures, preserved notes/timestamps, and cache invalidation. They do not create
+Clerk users or write to Neon.
 
 ## Project structure
 

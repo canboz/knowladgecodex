@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import { AuthenticatedPagePlaceholder } from "@/components/shared/authenticated-page-placeholder";
+import { auth } from "@clerk/nextjs/server";
+import { PagePlaceholder } from "@/components/shared/page-placeholder";
 
 export const metadata: Metadata = { title: "Quiz | Knowledge Base" };
 
-export default function QuizPage() {
-  return <AuthenticatedPagePlaceholder title="Quiz" description="Quizzes are coming soon." />;
+export default async function QuizPage() {
+  await auth.protect({ unauthenticatedUrl: "/sign-in" });
+
+  return <PagePlaceholder title="Quiz" description="Quizzes are coming soon." />;
 }

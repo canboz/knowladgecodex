@@ -59,3 +59,16 @@ export async function getCurrentUserSubscription() {
   const client = await clerkClient();
   return client.billing.getUserBillingSubscription(userId);
 }
+
+// Retrieve the public monthly Pro plan's ID from Clerk instead of hardcoding checkout IDs.
+export async function getProCheckoutPlanId(): Promise<string | null> {
+  const client = await clerkClient();
+  let offset = 0;
+  while (true) {
+    const result = await client.billing.getPlanList({ payerType: "user", limit: 100, offset });
+    const pro = result.data.find(plan => plan.slug === BILLING_PLANS.pro && plan.publiclyVisible && plan.fee);
+    if (pro) return pro.id;
+    offset += result.data.length;
+    if (!result.data.length || offset >= result.totalCount) return null;
+  }
+}

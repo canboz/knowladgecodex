@@ -23,4 +23,4 @@ export type UpdateNoteResult =
 export type NoteFieldErrors = Partial<Record<keyof CreateNoteInput, string[]>>;
 export type CreateNoteResult =
   | { success: true; noteId: string }
-  | { success: false; code: "UNAUTHENTICATED" | "VALIDATION_ERROR" | "NOT_FOUND" | "CREATE_FAILED"; message: string; fieldErrors?: NoteFieldErrors };
+  | { success: false; code: "UNAUTHENTICATED" | "VALIDATION_ERROR" | "NOT_FOUND" | "CREATE_FAILED" | "NOTE_LIMIT_REACHED"; message: string; fieldErrors?: NoteFieldErrors };

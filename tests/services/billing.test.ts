@@ -18,6 +18,8 @@ test("personal billing authorization and SDK subscription reads", async t => {
   const checks: string[] = [];
   const requestedUsers: string[] = [];
   const subscription = { id: "subscription_fixture", status: "active" };
+  let planPages: Array<Array<{ id: string; slug: string; publiclyVisible: boolean; fee: object | null }>> = [];
+  const catalogOffsets: number[] = [];
   const exports: Record<string, unknown> = {};
   const filename = path.resolve("src/services/billing.ts");
   const compiled = ts.transpileModule(readFileSync(filename, "utf8"), {
@@ -37,7 +39,12 @@ test("personal billing authorization and SDK subscription reads", async t => {
       },
       clerkClient: async () => {
         clientCalls++;
-        return { billing: { getUserBillingSubscription: async (userId: string) => {
+        return { billing: { getPlanList: async ({ payerType, offset }: { payerType: string; offset: number }) => {
+          assert.equal(payerType, "user");
+          catalogOffsets.push(offset);
+          const index = catalogOffsets.length - 1;
+          return { data: planPages[index] ?? [], totalCount: planPages.reduce((total, page) => total + page.length, 0) };
+        }, getUserBillingSubscription: async (userId: string) => {
           requestedUsers.push(userId);
           if (failBilling) throw new Error("Billing unavailable");
           return subscription;
@@ -100,5 +107,18 @@ test("personal billing authorization and SDK subscription reads", async t => {
     await assert.rejects(billing.getCurrentUserBilling(), /Auth unavailable/);
     await assert.rejects(billing.requireBillingFeature(BILLING_FEATURES.aiNoteGeneration), /Auth unavailable/);
     failAuth = false;
+  });
+
+  await t.test("checkout uses a public monthly Pro ID and paginates the user catalog", async () => {
+    planPages = [
+      [{ id: "hidden", slug: "pro", publiclyVisible: false, fee: {} }],
+      [{ id: "annual_only", slug: "pro", publiclyVisible: true, fee: null }],
+      [{ id: "public_monthly_pro", slug: "pro", publiclyVisible: true, fee: {} }],
+    ];
+    assert.equal(await billing.getProCheckoutPlanId(), "public_monthly_pro");
+    assert.deepEqual(catalogOffsets, [0, 1, 2]);
+    planPages = [];
+    catalogOffsets.length = 0;
+    assert.equal(await billing.getProCheckoutPlanId(), null);
   });
 });

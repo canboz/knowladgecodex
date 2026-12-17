@@ -19,10 +19,30 @@ const requireModule = createRequire(import.meta.url);
 test("Knowledge Base mutations and owner-scoped queries", async (t) => {
   const client = new PGlite();
   t.after(async () => await client.close());
-  const db = drizzle(client, { schema });
+  // Emulate the Neon HTTP transaction boundary on PGlite's single connection.
+  let batchTail: Promise<unknown> = Promise.resolve();
+  const db = Object.assign(drizzle(client, { schema }), {
+    batch(queries: PromiseLike<unknown>[]) {
+      const result = batchTail.then(async () => {
+        await client.exec("BEGIN");
+        try {
+          const results = [];
+          for (const query of queries) results.push(await query);
+          await client.exec("COMMIT");
+          return results;
+        } catch (error) {
+          await client.exec("ROLLBACK");
+          throw error;
+        }
+      });
+      batchTail = result.catch(() => undefined);
+      return result;
+    },
+  });
   await migrate(db, { migrationsFolder: "./drizzle" });
   let session: { isAuthenticated: boolean; userId: string | null } = { isAuthenticated: false, userId: null };
   let failDatabase = false;
+  const billingGrants = new Set<string>();
   const revalidated: string[] = [];
   const loaded = new Map<string, Record<string, unknown>>();
 
@@ -30,7 +50,7 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
   // Queries use real migrated in-memory PostgreSQL; no Clerk account or Neon writes.
   function load(name: string): Record<string, unknown> {
     if (name === "server-only") return {};
-    if (name === "@clerk/nextjs/server") return { auth: async () => session };
+    if (name === "@clerk/nextjs/server") return { auth: async () => ({ ...session, has: (input: { plan?: string; feature?: string }) => input.plan === "user:free" || billingGrants.has(input.feature ?? input.plan ?? "") }) };
     if (name === "next/cache") return { revalidatePath: (url: string) => revalidated.push(url) };
     if (name === "@/db") return { getDb: () => {
       if (failDatabase) throw new Error("postgresql://private:secret@database.example/db");
@@ -54,6 +74,43 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
   const { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } = load("@/actions/knowledge-bases") as typeof import("../../src/actions/knowledge-bases");
   const { getKnowledgeBaseDashboard, getKnowledgeBaseDetailsForUser } = load("@/services/knowledge-bases") as typeof import("../../src/services/knowledge-bases");
   const { createNote, deleteNote, updateNote } = load("@/actions/notes") as typeof import("../../src/actions/notes");
+
+  await t.test("Free quota spans bases, serializes competing creates, frees space on deletion, and exempts Pro", async () => {
+    session = { isAuthenticated: true, userId: "quota_owner" };
+    const [first, second, other] = await db.insert(schema.knowledgeBases).values([
+      { userId: "quota_owner", title: "First" }, { userId: "quota_owner", title: "Second" },
+      { userId: "other_quota_owner", title: "Private" },
+    ]).returning();
+    await db.insert(schema.notes).values({ knowledgeBaseId: other.id, question: "Other user", answer: "Excluded" });
+    const input = { knowledgeBaseId: first.id, question: "Quota?", answer: "Counted" };
+    assert.ok((await createNote(input)).success);
+    assert.ok((await createNote({ ...input, knowledgeBaseId: second.id })).success);
+    const attempts = await Promise.all([createNote(input), createNote({ ...input, knowledgeBaseId: second.id })]);
+    assert.equal(attempts.filter(result => result.success).length, 1);
+    assert.equal(attempts.filter(result => !result.success && result.code === "NOTE_LIMIT_REACHED").length, 1);
+    assert.equal((await getKnowledgeBaseDashboard("quota_owner")).noteCount, 3);
+    const beforeRevalidation = revalidated.length;
+    const blocked = await createNote(input);
+    assert.ok(!blocked.success && blocked.code === "NOTE_LIMIT_REACHED");
+    assert.equal(revalidated.length, beforeRevalidation);
+    const forbidden = await createNote({ ...input, knowledgeBaseId: other.id });
+    assert.ok(!forbidden.success && forbidden.code === "NOT_FOUND");
+    const [ownedNote] = await db.select().from(schema.notes).where(eq(schema.notes.knowledgeBaseId, first.id));
+    assert.ok((await updateNote({ noteId: ownedNote.id, question: "Still editable?", answer: "Yes" })).success);
+    assert.ok((await deleteNote({ noteId: ownedNote.id })).success);
+    assert.ok((await createNote(input)).success);
+    billingGrants.add("user:unlimited_notes");
+    assert.ok((await createNote(input)).success);
+    assert.ok((await createNote({ ...input, knowledgeBaseId: second.id })).success);
+    assert.equal((await getKnowledgeBaseDashboard("quota_owner")).noteCount, 5);
+    billingGrants.clear();
+    const downgraded = await createNote(input);
+    assert.ok(!downgraded.success && downgraded.code === "NOTE_LIMIT_REACHED");
+    assert.equal((await getKnowledgeBaseDashboard("quota_owner")).noteCount, 5);
+    for (const base of [first, second, other]) await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, base.id));
+    revalidated.length = 0;
+    session = { isAuthenticated: false, userId: null };
+  });
 
   await t.test("note deletion authenticates and validates before database access", async () => {
     failDatabase = true;
@@ -101,14 +158,14 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
     const result = await deleteNote({ noteId: note.id });
     assert.ok(result.success && result.noteId === note.id);
     assert.deepEqual(await db.select().from(schema.notes), [sibling, privateNote]);
-    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`, "/dashboard"]);
+    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`, "/dashboard", "/pricing", "/billing"]);
     const dashboard = await getKnowledgeBaseDashboard("note_deleter");
     assert.equal(dashboard.noteCount, 1);
     assert.equal(dashboard.knowledgeBases[0].noteCount, 1);
     assert.equal((await getKnowledgeBaseDetailsForUser("note_deleter", owned.id))?.notes.length, 1);
     const repeated = await deleteNote({ noteId: note.id });
     assert.ok(!repeated.success && repeated.code === "NOT_FOUND");
-    assert.equal(revalidated.length, 2);
+    assert.equal(revalidated.length, 4);
     assert.ok((await deleteNote({ noteId: sibling.id })).success);
     const empty = await getKnowledgeBaseDetailsForUser("note_deleter", owned.id);
     assert.ok(empty);
@@ -226,13 +283,13 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
     assert.equal(saved.answer, "Answer\nsecond line");
     assert.equal((await getKnowledgeBaseDetailsForUser("note_owner", owned.id))?.notes[0].id, saved.id);
     assert.equal((await getKnowledgeBaseDashboard("note_owner")).noteCount, 1);
-    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`, "/dashboard"]);
+    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`, "/dashboard", "/pricing", "/billing"]);
     failDatabase = true;
     const failed = await createNote(input);
     failDatabase = false;
     assert.ok(!failed.success && failed.code === "CREATE_FAILED");
     assert.ok(!JSON.stringify(failed).includes("secret"));
-    assert.equal(revalidated.length, 2);
+    assert.equal(revalidated.length, 4);
     await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, owned.id));
     await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, other.id));
     revalidated.length = 0;

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { knowledgeBases, notes } from "@/db/schema";
 import type { CreateNoteInput, UpdateNoteInput } from "@/schemas/note";
@@ -27,10 +27,19 @@ export async function updateOwnedNote(userId: string, input: UpdateNoteInput) {
   return updated ?? null;
 }
 
-export async function insertOwnedNote(userId: string, input: CreateNoteInput) {
+export async function countNotesForUser(userId: string) {
+  const [result] = await getDb().select({ total: count(notes.id) }).from(notes)
+    .innerJoin(knowledgeBases, eq(notes.knowledgeBaseId, knowledgeBases.id))
+    .where(eq(knowledgeBases.userId, userId));
+  return result?.total ?? 0;
+}
+
+export async function insertOwnedNote(userId: string, input: CreateNoteInput, limit: number | null): Promise<{ id: string } | "LIMIT_REACHED" | null> {
   const db = getDb();
+  const ownedBases = db.select({ id: knowledgeBases.id }).from(knowledgeBases).where(eq(knowledgeBases.userId, userId));
+  const total = db.select({ total: count(notes.id) }).from(notes).where(inArray(notes.knowledgeBaseId, ownedBases));
   // Check ownership within the insertion so an unauthorized base never receives a note.
-  const [created] = await db.insert(notes).select(
+  const insert = db.insert(notes).select(
     db.select({
       id: sql<string>`gen_random_uuid()`.as("id"),
       knowledgeBaseId: knowledgeBases.id,
@@ -41,7 +50,20 @@ export async function insertOwnedNote(userId: string, input: CreateNoteInput) {
     }).from(knowledgeBases).where(and(
       eq(knowledgeBases.id, input.knowledgeBaseId),
       eq(knowledgeBases.userId, userId),
+      limit === null ? undefined : sql`(${total}) < ${limit}`,
     )),
   ).returning({ id: notes.id });
-  return created ?? null;
+  if (limit === null) {
+    const [created] = await insert;
+    return created ?? null;
+  }
+  // Neon HTTP batch is one transaction. The next statement takes a fresh READ COMMITTED
+  // snapshot after the per-user lock, so simultaneous Free requests cannot exceed the cap.
+  const [, , created, owned] = await db.batch([
+    db.execute(sql`set transaction isolation level read committed`),
+    db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`),
+    insert,
+    db.select({ id: knowledgeBases.id }).from(knowledgeBases).where(and(eq(knowledgeBases.id, input.knowledgeBaseId), eq(knowledgeBases.userId, userId))),
+  ]);
+  return created[0] ?? (owned.length ? "LIMIT_REACHED" as const : null);
 }

@@ -14,7 +14,7 @@ export async function deleteNote(input: DeleteNoteInput): Promise<DeleteNoteResu
   if (!parsed.success) {
     return { success: false, code: "VALIDATION_ERROR", message: "Invalid note. Refresh the page and try again." };
   }
-  // Subscription enforcement remains deferred to billing.
+  // All authenticated owners may delete notes, including after a downgrade.
   let deleted: { id: string; knowledgeBaseId: string } | null;
   try {
     deleted = await deleteNoteForUser(userId, parsed.data);
@@ -26,6 +26,8 @@ export async function deleteNote(input: DeleteNoteInput): Promise<DeleteNoteResu
   }
   revalidatePath(`/knowledge-base/${deleted.knowledgeBaseId}`);
   revalidatePath("/dashboard");
+  revalidatePath("/pricing");
+  revalidatePath("/billing");
   return { success: true, noteId: deleted.id };
 }
 
@@ -38,7 +40,7 @@ export async function updateNote(input: UpdateNoteInput): Promise<UpdateNoteResu
   if (!parsed.success) {
     return { success: false, code: "VALIDATION_ERROR", message: "Please check the note details.", fieldErrors: parsed.error.flatten().fieldErrors };
   }
-  // Subscription enforcement remains deferred to billing.
+  // Editing existing notes does not consume additional quota.
   let updated: { id: string; knowledgeBaseId: string } | null;
   try {
     updated = await updateNoteForUser(userId, parsed.data);
@@ -63,12 +65,14 @@ export async function createNote(input: CreateNoteInput): Promise<CreateNoteResu
     return { success: false, code: "VALIDATION_ERROR", message: "Please check the note details.", fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
-  // Subscription enforcement is deferred until the billing section is implemented.
-  let created: { id: string } | null;
+  let created: { id: string } | "LIMIT_REACHED" | null;
   try {
     created = await createNoteForUser(userId, parsed.data);
   } catch {
     return { success: false, code: "CREATE_FAILED", message: "We couldn't create your note. Please try again." };
+  }
+  if (created === "LIMIT_REACHED") {
+    return { success: false, code: "NOTE_LIMIT_REACHED", message: "Free includes 3 notes in total across all knowledge bases. Upgrade to Pro for unlimited notes." };
   }
   if (!created) {
     return { success: false, code: "NOT_FOUND", message: "This knowledge base is no longer available or you don't have permission to add notes." };
@@ -76,5 +80,7 @@ export async function createNote(input: CreateNoteInput): Promise<CreateNoteResu
 
   revalidatePath(`/knowledge-base/${parsed.data.knowledgeBaseId}`);
   revalidatePath("/dashboard");
+  revalidatePath("/pricing");
+  revalidatePath("/billing");
   return { success: true, noteId: created.id };
 }

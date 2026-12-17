@@ -33,8 +33,11 @@ Clerk Billing uses personal Free and Pro plans, with pricing at `/pricing` and
 the authenticated subscription overview at `/billing`. Follow the development
 setup in [docs/clerk-billing-setup.md](docs/clerk-billing-setup.md) to enable Billing
 and create the Dashboard plans/features. `src/services/billing.ts` provides
-server-only plan, feature, and subscription helpers. Note quotas remain unchanged
-until a Free allowance is defined; AI generation is not implemented yet.
+server-only plan, feature, and subscription helpers. Free users can create up to
+three notes total across all knowledge bases. Pro's `unlimited_notes` feature
+removes this cap. Creation enforces ownership and quota in a serialized database
+transaction; deletion restores Free capacity. Existing notes remain readable,
+editable, and deletable after downgrade. AI generation is not implemented yet.
 
 ## Create a knowledge base
 

@@ -16,8 +16,7 @@ export async function createKnowledgeBase(input: CreateKnowledgeBaseInput): Prom
     return { success: false, code: "VALIDATION_ERROR", message: "Please check the knowledge base details.", fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
-  // Creation is available to every authenticated user in the current free offering.
-  // No paid Clerk features or subscription limits have been configured yet.
+  // Knowledge base creation is included in both plans; the Free quota applies to notes.
   let created: { id: string };
   try {
     created = await createKnowledgeBaseForUser(userId, parsed.data);

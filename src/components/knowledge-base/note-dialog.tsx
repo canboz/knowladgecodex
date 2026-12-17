@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Ellipsis, LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { DeleteNoteDialog } from "./delete-note-dialog";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ export function NoteDialog(props: Props) {
   const [answer, setAnswer] = useState(initialAnswer);
   const [errors, setErrors] = useState<NoteFieldErrors>({});
   const [serverError, setServerError] = useState<string>();
+  const [limitReached, setLimitReached] = useState(false);
   const [pending, startTransition] = useTransition();
   const submitting = useRef(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -39,6 +41,7 @@ export function NoteDialog(props: Props) {
     setAnswer(initialAnswer);
     setErrors({});
     setServerError(undefined);
+    setLimitReached(false);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -61,6 +64,7 @@ export function NoteDialog(props: Props) {
           ? await updateNote(parsed.data)
           : await createNote(parsed.data);
         if (!result.success) {
+          setLimitReached(result.code === "NOTE_LIMIT_REACHED");
           setErrors(result.fieldErrors ?? {});
           setServerError(result.message);
           toast.error(result.message);
@@ -112,6 +116,7 @@ export function NoteDialog(props: Props) {
             {errors.answer && <p id={`${id}-answer-error`} role="alert" className="text-xs text-destructive">{errors.answer[0]}</p>}
           </div>
           {serverError && <p role="alert" className="text-sm text-destructive">{serverError}</p>}
+          {limitReached && <Link href="/pricing" className="inline-flex text-sm font-medium underline underline-offset-4">View plans and upgrade to Pro</Link>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={pending} onClick={() => changeOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={pending}>{pending ? <LoaderCircle className="size-4 animate-spin" /> : editing ? <Pencil className="size-4" /> : <Plus className="size-4" />}{pending ? (editing ? "Saving..." : "Creating...") : editing ? "Save changes" : "Create Note"}</Button>

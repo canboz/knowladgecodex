@@ -21,7 +21,7 @@ export function WorkspaceNav({ onNavigate }: { onNavigate?: () => void }) {
         const active = href === "/dashboard#knowledge-bases" ? isDetails : pathname === href;
         return (
           <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c35a34] ${active ? "bg-[#eee9df] font-medium text-[#9c482c]" : "text-stone-500 hover:bg-[#f0eee7] hover:text-stone-900"}`}>
+            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active ? "bg-secondary font-medium text-primary" : "text-slate-500 hover:bg-secondary hover:text-slate-900"}`}>
             <Icon className="size-4" />{label}
           </Link>
         );

@@ -5,7 +5,7 @@ export function DashboardSkeleton() {
     <main id="workspace-content" className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10 lg:px-10" aria-busy="true">
       <span role="status" className="sr-only">Loading your dashboard</span>
       <div className="mb-8 space-y-3">
-        <p className="text-[10px] font-semibold tracking-[0.17em] text-[#ac7554]">YOUR WORKSPACE</p>
+        <p className="text-xs font-semibold tracking-[0.17em] text-primary">YOUR WORKSPACE</p>
         <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Your dashboard</h1>
         <Skeleton className="h-4 w-full max-w-md" />
       </div>

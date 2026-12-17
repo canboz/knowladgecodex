@@ -21,7 +21,7 @@ export function QuizSession({ notes, knowledgeBaseId }: { notes: QuizNote[]; kno
   const answeredCount = correctCount + incorrectCount;
 
   if (!note) {
-    return <p className="text-sm text-stone-500">No notes are available for this quiz.</p>;
+    return <p className="text-sm text-slate-500">No notes are available for this quiz.</p>;
   }
 
   function navigate(nextIndex: number) {
@@ -39,9 +39,9 @@ export function QuizSession({ notes, knowledgeBaseId }: { notes: QuizNote[]; kno
   if (finished) {
     return (
       <section aria-labelledby="quiz-results-title" className="space-y-6">
-        <Card className="border border-[#e5e2d8] bg-[#fffefb] p-6 ring-0 sm:p-8">
+        <Card className="border border-border bg-card p-6 ring-0 sm:p-8">
           <h2 id="quiz-results-title" ref={element => { element?.focus(); }} tabIndex={-1} className="text-2xl font-medium tracking-tight">Quiz results</h2>
-          <p className="text-sm text-stone-500">You have reviewed every question. Here is how you did.</p>
+          <p className="text-sm text-slate-500">You have reviewed every question. Here is how you did.</p>
           <dl className="grid grid-cols-2 gap-5">
             {[
               ["Total questions", notes.length],
@@ -49,8 +49,8 @@ export function QuizSession({ notes, knowledgeBaseId }: { notes: QuizNote[]; kno
               ["Incorrect answers", incorrectCount],
               ["Success percentage", `${Math.round((correctCount / notes.length) * 100)}%`],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-lg bg-[#f8f7f2] p-4">
-                <dt className="text-xs text-stone-500">{label}</dt>
+              <div key={label} className="rounded-lg bg-background p-4">
+                <dt className="text-xs text-slate-500">{label}</dt>
                 <dd className="mt-2 text-2xl font-medium">{value}</dd>
               </div>
             ))}
@@ -67,35 +67,35 @@ export function QuizSession({ notes, knowledgeBaseId }: { notes: QuizNote[]; kno
   return (
     <section aria-label="Quiz questions" className="space-y-6">
       <div className="space-y-3">
-        <p role="status" className="text-sm text-stone-500">Question {currentIndex + 1} of {notes.length} · {answeredCount} answered</p>
-        <div role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={notes.length} aria-valuenow={currentIndex + 1} aria-valuetext={`Question ${currentIndex + 1} of ${notes.length}`} className="h-2 overflow-hidden rounded-full bg-[#e5e2d8]">
-          <div className="h-full rounded-full bg-[#7d8966] transition-[width]" style={{ width: `${((currentIndex + 1) / notes.length) * 100}%` }} />
+        <p role="status" className="text-sm text-slate-500">Question {currentIndex + 1} of {notes.length} · {answeredCount} answered</p>
+        <div role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={notes.length} aria-valuenow={currentIndex + 1} aria-valuetext={`Question ${currentIndex + 1} of ${notes.length}`} className="h-2 overflow-hidden rounded-full bg-secondary">
+          <div className="h-full rounded-full bg-secondary transition-[width]" style={{ width: `${((currentIndex + 1) / notes.length) * 100}%` }} />
         </div>
       </div>
-      <Card className="min-w-0 gap-0 border border-[#e5e2d8] bg-[#fffefb] p-6 ring-0 sm:p-8">
+      <Card className="min-w-0 gap-0 border border-border bg-card p-6 ring-0 sm:p-8">
         <div aria-live="polite" aria-atomic="true">
-          <p className="mb-3 text-[10px] font-semibold tracking-[0.13em] text-[#ac7554]">QUESTION</p>
+          <p className="mb-3 text-xs font-semibold tracking-[0.13em] text-primary">QUESTION</p>
           <h2 className="whitespace-pre-wrap break-words text-xl font-medium leading-8">{note.question}</h2>
         </div>
-        <div id={answerId} aria-live="polite" aria-atomic="true" className="mt-6 border-t border-[#eeeae0] pt-6">
+        <div id={answerId} aria-live="polite" aria-atomic="true" className="mt-6 border-t border-border pt-6">
           {answerVisible ? (
             <>
-              <p className="mb-3 text-[10px] font-semibold tracking-[0.13em] text-[#7d8966]">ANSWER</p>
-              <p className="whitespace-pre-wrap break-words text-sm leading-7 text-stone-600">{note.answer}</p>
+              <p className="mb-3 text-xs font-semibold tracking-[0.13em] text-primary">ANSWER</p>
+              <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-600">{note.answer}</p>
             </>
-          ) : <p className="text-sm leading-7 text-stone-500">Think of your answer, then reveal it below.</p>}
+          ) : <p className="text-sm leading-7 text-slate-500">Think of your answer, then reveal it below.</p>}
         </div>
         <Button type="button" className="mt-6 h-10 self-start" aria-controls={answerId} aria-expanded={answerVisible} onClick={() => setAnswerVisible(visible => !visible)}>
           {answerVisible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}{answerVisible ? "Hide Answer" : "Show Answer"}
         </Button>
         {answerVisible && (
           <div role="group" aria-label="How did you do?" className="mt-5 space-y-3">
-            <p className="text-sm text-stone-500">How did you do? Mark your answer to continue.</p>
+            <p className="text-sm text-slate-500">How did you do? Mark your answer to continue.</p>
             <div className="flex flex-wrap gap-3">
               <Button type="button" variant={answers[note.id] === "correct" ? "default" : "outline"} className="h-10" aria-pressed={answers[note.id] === "correct"} onClick={() => setAnswers(previous => ({ ...previous, [note.id]: "correct" }))}><Check className="size-4" />Correct</Button>
               <Button type="button" variant={answers[note.id] === "incorrect" ? "destructive" : "outline"} className="h-10" aria-pressed={answers[note.id] === "incorrect"} onClick={() => setAnswers(previous => ({ ...previous, [note.id]: "incorrect" }))}><X className="size-4" />Incorrect</Button>
             </div>
-            <p role="status" className="text-sm text-stone-500">{answers[note.id] ? `Marked ${answers[note.id]}. You can change your choice before finishing.` : "Not yet marked."}</p>
+            <p role="status" className="text-sm text-slate-500">{answers[note.id] ? `Marked ${answers[note.id]}. You can change your choice before finishing.` : "Not yet marked."}</p>
           </div>
         )}
       </Card>

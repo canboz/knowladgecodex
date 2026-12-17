@@ -51,28 +51,28 @@ export function AiNoteGenerationButton({ hasAccess, knowledgeBaseId }: { hasAcce
   if (!hasAccess) return (
     <div className="space-y-2">
       <Link href="/pricing" className={buttonVariants({ variant: "outline", className: "h-10 gap-2 px-4" })} aria-label="Generate Notes with AI: upgrade to Pro"><Sparkles className="size-4" />Generate Notes with AI<LockKeyhole className="size-3.5" /></Link>
-      <p className="text-xs text-stone-500">Upgrade to Pro for AI note generation.</p>
+      <p className="text-xs text-slate-500">Upgrade to Pro for AI note generation.</p>
     </div>
   );
 
   if (!knowledgeBaseId) return (
     <div className="space-y-2">
       <Link href="#knowledge-bases" className={buttonVariants({ variant: "outline", className: "h-10 gap-2 px-4" })}><Sparkles className="size-4" />Generate Notes with AI</Link>
-      <p className="text-xs text-stone-500">Open a knowledge base below to generate notes about its topic.</p>
+      <p className="text-xs text-slate-500">Open a knowledge base below to generate notes about its topic.</p>
     </div>
   );
 
   return (
     <div className="space-y-2">
       <Button disabled={pending} variant="outline" className="h-10 gap-2 px-4" onClick={() => changeOpen(true)}><Sparkles className="size-4" />Generate Notes with AI</Button>
-      <p className="text-xs text-stone-500">Create 20 question-and-answer notes about this topic.</p>
+      <p className="text-xs text-slate-500">Create 20 question-and-answer notes about this topic.</p>
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent initialFocus={cancelRef} showCloseButton={!pending} aria-busy={pending}>
           <DialogHeader>
             <DialogTitle>Generate 20 notes with AI?</DialogTitle>
             <DialogDescription>Use the title and description of this knowledge base to generate and save exactly 20 question-and-answer notes. Existing notes will be kept. Generation may take up to a minute. Please review AI-generated answers for accuracy.</DialogDescription>
           </DialogHeader>
-          <p className="text-sm text-stone-500">You can attempt generation once every two minutes.</p>
+          <p className="text-sm text-slate-500">You can attempt generation once every two minutes.</p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button ref={cancelRef} variant="outline" disabled={pending} onClick={() => changeOpen(false)}>Cancel</Button>

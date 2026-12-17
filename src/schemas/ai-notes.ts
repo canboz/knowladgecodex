@@ -2,6 +2,12 @@ import { z } from "zod";
 
 export const AI_NOTE_COUNT = 20;
 
+export const generateNotesActionSchema = z.strictObject({ knowledgeBaseId: z.uuid() });
+export type GenerateNotesActionInput = z.input<typeof generateNotesActionSchema>;
+export type GenerateNotesActionResult =
+  | { success: true; count: number }
+  | { success: false; message: string };
+
 export const generateAiNotesInputSchema = z.strictObject({
   title: z.string().trim().min(1).max(255),
   description: z.string().trim().max(10_000).nullish(),

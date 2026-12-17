@@ -33,7 +33,7 @@ export function KnowledgeBaseDetails({ knowledgeBase, usage }: { knowledgeBase: 
         <div className="mt-6 flex flex-wrap gap-3" aria-describedby="knowledge-base-actions-status">
           <CreateNoteDialog knowledgeBaseId={knowledgeBase.id} disabled={!usage.canCreateNote} />
           <Link href={`/knowledge-base/${knowledgeBase.id}/quiz`} className={buttonVariants({ variant: "outline", className: "h-10 gap-2 px-4" })}><Zap className="size-4" />Start quiz</Link>
-          <AiNoteGenerationButton hasAccess={usage.canGenerateAiNotes} />
+          <AiNoteGenerationButton hasAccess={usage.canGenerateAiNotes} knowledgeBaseId={knowledgeBase.id} />
         </div>
         <p id="knowledge-base-actions-status" className="mt-3 text-xs text-stone-500">{usage.canCreateNote ? "Save a question and answer, or practice your accessible notes." : "Your account has reached the Free note limit. Upgrade below to add more notes."}</p>
       </header>
@@ -78,3 +78,4 @@ export function KnowledgeBaseDetails({ knowledgeBase, usage }: { knowledgeBase: 
     </main>
   );
 }
+

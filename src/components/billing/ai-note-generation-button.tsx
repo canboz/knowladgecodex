@@ -9,7 +9,7 @@ import { generateNotesWithAi } from "@/actions/ai-notes";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-export function AiNoteGenerationButton({ hasAccess, knowledgeBaseId }: { hasAccess: boolean; knowledgeBaseId: string }) {
+export function AiNoteGenerationButton({ hasAccess, knowledgeBaseId }: { hasAccess: boolean; knowledgeBaseId?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
@@ -24,7 +24,7 @@ export function AiNoteGenerationButton({ hasAccess, knowledgeBaseId }: { hasAcce
   }
 
   function generate() {
-    if (submitting.current) return;
+    if (submitting.current || !knowledgeBaseId) return;
     submitting.current = true;
     setError(undefined);
     startTransition(async () => {
@@ -55,6 +55,13 @@ export function AiNoteGenerationButton({ hasAccess, knowledgeBaseId }: { hasAcce
     </div>
   );
 
+  if (!knowledgeBaseId) return (
+    <div className="space-y-2">
+      <Link href="#knowledge-bases" className={buttonVariants({ variant: "outline", className: "h-10 gap-2 px-4" })}><Sparkles className="size-4" />Generate Notes with AI</Link>
+      <p className="text-xs text-stone-500">Open a knowledge base below to generate notes about its topic.</p>
+    </div>
+  );
+
   return (
     <div className="space-y-2">
       <Button disabled={pending} variant="outline" className="h-10 gap-2 px-4" onClick={() => changeOpen(true)}><Sparkles className="size-4" />Generate Notes with AI</Button>
@@ -63,7 +70,7 @@ export function AiNoteGenerationButton({ hasAccess, knowledgeBaseId }: { hasAcce
         <DialogContent initialFocus={cancelRef} showCloseButton={!pending} aria-busy={pending}>
           <DialogHeader>
             <DialogTitle>Generate 20 notes with AI?</DialogTitle>
-            <DialogDescription>Use this knowledge base's title and description to generate and save exactly 20 question-and-answer notes. Existing notes will be kept. Generation may take up to a minute. Please review AI-generated answers for accuracy.</DialogDescription>
+            <DialogDescription>Use the title and description of this knowledge base to generate and save exactly 20 question-and-answer notes. Existing notes will be kept. Generation may take up to a minute. Please review AI-generated answers for accuracy.</DialogDescription>
           </DialogHeader>
           <p className="text-sm text-stone-500">You can attempt generation once every two minutes.</p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

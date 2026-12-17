@@ -14,7 +14,7 @@
     "db:studio": "drizzle-kit studio",
     "test:db-schema": "tsx --test tests/db/schema.test.ts",
     "test:billing": "tsx --test tests/services/billing.test.ts",
-    "test:ai-notes": "tsx --test tests/services/ai-notes.test.ts",
+    "test:ai-notes": "tsx --test tests/services/ai-notes.test.ts tests/actions/ai-notes.test.ts",
     "test:knowledge-bases": "tsx --test tests/actions/knowledge-bases.test.ts"
   },
   "dependencies": {

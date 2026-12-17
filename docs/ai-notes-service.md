@@ -2,8 +2,14 @@
 
 The official `openai` SDK is installed and recorded in `package-lock.json`.
 `src/services/ai-notes.ts` exports `generateEducationalNotes(input)` for internal
-server use. It generates data only: it does not expose an endpoint, enable the UI,
-insert notes, or make database changes.
+server use. The `generateNotesWithAi` Server Action connects it to the knowledge
+base confirmation dialog and saves exactly 20 validated notes atomically.
+
+Apply the database migration with `npm run db:migrate` before using generation.
+The `ai_note_generation` table enforces one attempt per user every two minutes
+across tabs and server instances. Failed attempts also consume this cooldown.
+The database uses an atomic conditional upsert; no in-memory rate limiter or
+long-running transaction is held during the AI request.
 
 ## Configuration
 
@@ -44,12 +50,17 @@ if (result.success) {
 }
 ```
 
-This is an internal `server-only` module, not a public Server Action. Future
-actions must validate their own payload, call
-`requireBillingFeature(BILLING_FEATURES.aiNoteGeneration)`, verify ownership using
-the returned user ID, and only then invoke this service. Persistence must retain
-the application's ownership and subscription checks. No free/public generation
-endpoint is added by this change.
+The generation service remains an internal `server-only` module. The public
+Server Action accepts only a knowledge base UUID, verifies the authenticated
+personal Pro plan and AI feature, and retrieves the topic from an owned record.
+It rechecks permissions after generation and constrains the single batch insert
+by ownership and the current reservation token. Free users cannot bypass the
+upgrade UI by invoking the action directly. The dashboard directs Pro users to
+open a knowledge base before generating.
+
+The dialog prevents repeated submission and closing while pending, shows errors,
+and reports success through notifications. The action revalidates affected pages,
+and the client refreshes the notes after success.
 
 ## Validation and failure handling
 
@@ -83,7 +94,9 @@ npm run test:ai-notes
 ```
 
 Tests use the real SDK and Zod parser with a mocked HTTP transport, plus injected
-SDK timeout/connection exceptions. No real OpenAI requests or paid calls are made.
+SDK timeout/connection exceptions. Action tests use migrated PGlite PostgreSQL
+to verify permissions, concurrent requests, cooldown expiry, ownership changes,
+malformed output, and atomic rollback. No real OpenAI requests or paid calls are made.
 Set the environment variables above before testing generation against the API.
 
 References: [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs),

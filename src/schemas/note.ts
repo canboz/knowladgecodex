@@ -8,6 +8,13 @@ export const createNoteSchema = z.strictObject({
 });
 
 export type CreateNoteInput = z.input<typeof createNoteSchema>;
+export const updateNoteSchema = createNoteSchema.omit({ knowledgeBaseId: true }).extend({
+  noteId: z.uuid("Invalid note ID."),
+});
+export type UpdateNoteInput = z.input<typeof updateNoteSchema>;
+export type UpdateNoteResult =
+  | { success: true; noteId: string }
+  | { success: false; code: "UNAUTHENTICATED" | "VALIDATION_ERROR" | "NOT_FOUND" | "UPDATE_FAILED"; message: string; fieldErrors?: Partial<Record<keyof UpdateNoteInput, string[]>> };
 export type NoteFieldErrors = Partial<Record<keyof CreateNoteInput, string[]>>;
 export type CreateNoteResult =
   | { success: true; noteId: string }

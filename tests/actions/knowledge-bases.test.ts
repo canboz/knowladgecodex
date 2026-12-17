@@ -12,7 +12,7 @@ import * as schema from "../../src/db/schema";
 import type { CreateKnowledgeBaseInput, DeleteKnowledgeBaseInput, UpdateKnowledgeBaseInput } from "../../src/schemas/knowledge-base";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import type { CreateNoteInput } from "../../src/schemas/note";
+import type { CreateNoteInput, UpdateNoteInput } from "../../src/schemas/note";
 
 const requireModule = createRequire(import.meta.url);
 
@@ -53,7 +53,69 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
 
   const { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } = load("@/actions/knowledge-bases") as typeof import("../../src/actions/knowledge-bases");
   const { getKnowledgeBaseDashboard, getKnowledgeBaseDetailsForUser } = load("@/services/knowledge-bases") as typeof import("../../src/services/knowledge-bases");
-  const { createNote } = load("@/actions/notes") as typeof import("../../src/actions/notes");
+  const { createNote, updateNote } = load("@/actions/notes") as typeof import("../../src/actions/notes");
+
+  await t.test("note edits authenticate and validate before database access", async () => {
+    failDatabase = true;
+    const input = { noteId: randomUUID(), question: "Question?", answer: "Answer" };
+    for (const userId of [null, "pending_user"]) {
+      session = { isAuthenticated: false, userId };
+      const result = await updateNote(input);
+      assert.ok(!result.success && result.code === "UNAUTHENTICATED");
+    }
+    session = { isAuthenticated: true, userId: "note_editor" };
+    for (const value of [null, {}, { ...input, noteId: "invalid" }, { ...input, question: " \n\t" }, { ...input, answer: " " }, { ...input, question: "x".repeat(10_001) }, { ...input, answer: "x".repeat(50_001) }, { ...input, userId: "forged" }, { ...input, knowledgeBaseId: randomUUID() }]) {
+      const result = await updateNote(value as UpdateNoteInput);
+      assert.ok(!result.success && result.code === "VALIDATION_ERROR");
+    }
+    const invalid = await updateNote({ ...input, question: " " });
+    assert.ok(!invalid.success && invalid.fieldErrors?.question?.length);
+    assert.equal(revalidated.length, 0);
+    failDatabase = false;
+    session = { isAuthenticated: false, userId: null };
+  });
+
+  await t.test("note edits enforce parent ownership, preserve identity, and refresh the owning page", async () => {
+    session = { isAuthenticated: true, userId: "note_editor" };
+    const [owned, other] = await db.insert(schema.knowledgeBases).values([
+      { userId: "note_editor", title: "Editable" },
+      { userId: "someone_else", title: "Private" },
+    ]).returning();
+    const [note, otherNote] = await db.insert(schema.notes).values([
+      { knowledgeBaseId: owned.id, question: "Original?", answer: "Original", updatedAt: new Date("2020-01-01") },
+      { knowledgeBaseId: other.id, question: "Private?", answer: "Private" },
+    ]).returning();
+    const input = { noteId: note.id, question: "  Updated?  ", answer: "  Updated\nanswer  " };
+    const forbidden = await updateNote({ ...input, noteId: otherNote.id });
+    const missing = await updateNote({ ...input, noteId: randomUUID() });
+    assert.ok(!forbidden.success && forbidden.code === "NOT_FOUND");
+    assert.equal(JSON.stringify(forbidden), JSON.stringify(missing));
+    assert.deepEqual(await db.select().from(schema.notes).where(eq(schema.notes.id, otherNote.id)), [otherNote]);
+    assert.equal(revalidated.length, 0);
+    const result = await updateNote(input);
+    assert.ok(result.success && result.noteId === note.id);
+    const [saved] = await db.select().from(schema.notes).where(eq(schema.notes.id, note.id));
+    assert.equal(saved.question, "Updated?");
+    assert.equal(saved.answer, "Updated\nanswer");
+    assert.equal(saved.knowledgeBaseId, note.knowledgeBaseId);
+    assert.equal(saved.createdAt.getTime(), note.createdAt.getTime());
+    assert.ok(saved.updatedAt > note.updatedAt);
+    assert.equal((await getKnowledgeBaseDetailsForUser("note_editor", owned.id))?.notes[0].answer, saved.answer);
+    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`]);
+    failDatabase = true;
+    const failed = await updateNote({ ...input, answer: "Should not persist" });
+    failDatabase = false;
+    assert.ok(!failed.success && failed.code === "UPDATE_FAILED");
+    assert.ok(!JSON.stringify(failed).includes("secret"));
+    assert.deepEqual(await db.select().from(schema.notes).where(eq(schema.notes.id, note.id)), [saved]);
+    assert.equal(revalidated.length, 1);
+    await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, owned.id));
+    const deleted = await updateNote(input);
+    assert.ok(!deleted.success && deleted.code === "NOT_FOUND");
+    await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, other.id));
+    revalidated.length = 0;
+    session = { isAuthenticated: false, userId: null };
+  });
 
   await t.test("note creation authenticates and validates before database access", async () => {
     failDatabase = true;

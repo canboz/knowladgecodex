@@ -1,9 +1,21 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { knowledgeBases, notes } from "@/db/schema";
-import type { CreateNoteInput } from "@/schemas/note";
+import type { CreateNoteInput, UpdateNoteInput } from "@/schemas/note";
+
+export async function updateOwnedNote(userId: string, input: UpdateNoteInput) {
+  const db = getDb();
+  // Authorize the parent within the UPDATE; never trust a client-supplied owner.
+  const [updated] = await db.update(notes).set({ question: input.question, answer: input.answer })
+    .where(and(
+      eq(notes.id, input.noteId),
+      inArray(notes.knowledgeBaseId, db.select({ id: knowledgeBases.id }).from(knowledgeBases).where(eq(knowledgeBases.userId, userId))),
+    ))
+    .returning({ id: notes.id, knowledgeBaseId: notes.knowledgeBaseId });
+  return updated ?? null;
+}
 
 export async function insertOwnedNote(userId: string, input: CreateNoteInput) {
   const db = getDb();

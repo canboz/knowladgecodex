@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, BookOpen, FileText, FolderOpen, Sparkles, Zap } from "lucide-react";
 import { CreateNoteDialog } from "@/components/knowledge-base/create-note-dialog";
+import { NoteDialog } from "@/components/knowledge-base/note-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { KnowledgeBaseDetails as Details } from "@/types/knowledge-base";
@@ -38,7 +39,10 @@ export function KnowledgeBaseDetails({ knowledgeBase }: { knowledgeBase: Details
           <div className="grid items-start gap-5 lg:grid-cols-2">
             {knowledgeBase.notes.map(note => (
               <Card key={note.id} className="min-w-0 gap-0 border border-[#e5e2d8] bg-[#fffefb] p-6 ring-0">
-                <p className="mb-3 text-[10px] font-semibold tracking-[0.13em] text-[#ac7554]">QUESTION</p>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <p className="text-[10px] font-semibold tracking-[0.13em] text-[#ac7554]">QUESTION</p>
+                  <NoteDialog mode="edit" note={{ id: note.id, question: note.question, answer: note.answer }} />
+                </div>
                 <h3 className="whitespace-pre-wrap break-words text-base font-medium leading-7">{note.question}</h3>
                 <div className="my-5 border-t border-[#eeeae0] pt-5"><p className="mb-3 text-[10px] font-semibold tracking-[0.13em] text-[#7d8966]">ANSWER</p><p className="whitespace-pre-wrap break-words text-sm leading-7 text-stone-600">{note.answer}</p></div>
                 <p className="text-[10px] text-stone-400">Added <time dateTime={note.createdAt.toISOString()}>{formattedDate(note.createdAt)}</time></p>

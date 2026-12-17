@@ -29,9 +29,12 @@ auth pages remain public. After authentication, the fallback destination is `/da
 
 Page authentication does not replace resource ownership and subscription checks:
 future queries, services, and Server Actions must verify these on the server.
-No paid subscription plans or limits are configured yet. Knowledge base creation
-is included for all authenticated users; enforce future paid entitlements in the
-server action/service before database writes.
+Clerk Billing uses personal Free and Pro plans, with pricing at `/pricing` and
+the authenticated subscription overview at `/billing`. Follow the development
+setup in [docs/clerk-billing-setup.md](docs/clerk-billing-setup.md) to enable Billing
+and create the Dashboard plans/features. `src/services/billing.ts` provides
+server-only plan, feature, and subscription helpers. Note quotas remain unchanged
+until a Free allowance is defined; AI generation is not implemented yet.
 
 ## Create a knowledge base
 

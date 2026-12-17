@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FolderOpen, LayoutDashboard, Zap } from "lucide-react";
+import { CreditCard, FolderOpen, LayoutDashboard, Zap } from "lucide-react";
 
 const navigation = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { label: "Knowledge bases", href: "/dashboard#knowledge-bases", icon: FolderOpen },
   { label: "Quizzes", href: "/quiz", icon: Zap },
+  { label: "Billing", href: "/billing", icon: CreditCard },
 ];
 
 export function WorkspaceNav({ onNavigate }: { onNavigate?: () => void }) {

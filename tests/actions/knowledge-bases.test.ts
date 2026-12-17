@@ -12,6 +12,7 @@ import * as schema from "../../src/db/schema";
 import type { CreateKnowledgeBaseInput, DeleteKnowledgeBaseInput, UpdateKnowledgeBaseInput } from "../../src/schemas/knowledge-base";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
+import type { CreateNoteInput } from "../../src/schemas/note";
 
 const requireModule = createRequire(import.meta.url);
 
@@ -52,6 +53,60 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
 
   const { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } = load("@/actions/knowledge-bases") as typeof import("../../src/actions/knowledge-bases");
   const { getKnowledgeBaseDashboard, getKnowledgeBaseDetailsForUser } = load("@/services/knowledge-bases") as typeof import("../../src/services/knowledge-bases");
+  const { createNote } = load("@/actions/notes") as typeof import("../../src/actions/notes");
+
+  await t.test("note creation authenticates and validates before database access", async () => {
+    failDatabase = true;
+    const input = { knowledgeBaseId: randomUUID(), question: "Question?", answer: "Answer" };
+    for (const userId of [null, "user_pending"]) {
+      session = { isAuthenticated: false, userId };
+      const result = await createNote(input);
+      assert.ok(!result.success && result.code === "UNAUTHENTICATED");
+    }
+    session = { isAuthenticated: true, userId: "user_authenticated_owner" };
+    for (const value of [null, {}, { ...input, knowledgeBaseId: "invalid" }, { ...input, question: " \n\t" }, { ...input, answer: " " }, { ...input, question: "x".repeat(10_001) }, { ...input, answer: "x".repeat(50_001) }, { ...input, userId: "forged" }]) {
+      const result = await createNote(value as CreateNoteInput);
+      assert.ok(!result.success && result.code === "VALIDATION_ERROR");
+    }
+    assert.equal(revalidated.length, 0);
+    failDatabase = false;
+    session = { isAuthenticated: false, userId: null };
+  });
+
+  await t.test("notes require ownership, insert trimmed content, refresh lists, and hide database errors", async () => {
+    session = { isAuthenticated: true, userId: "note_owner" };
+    const [owned, other] = await db.insert(schema.knowledgeBases).values([
+      { userId: "note_owner", title: "Note fixture" },
+      { userId: "another_owner", title: "Private fixture" },
+    ]).returning();
+    const input = { knowledgeBaseId: owned.id, question: "  Question?  ", answer: "  Answer\nsecond line  " };
+    const forbidden = await createNote({ ...input, knowledgeBaseId: other.id });
+    const missing = await createNote({ ...input, knowledgeBaseId: randomUUID() });
+    assert.ok(!forbidden.success && forbidden.code === "NOT_FOUND");
+    assert.equal(JSON.stringify(forbidden), JSON.stringify(missing));
+    assert.equal((await db.select().from(schema.notes)).length, 0);
+    assert.equal(revalidated.length, 0);
+    const result = await createNote(input);
+    assert.ok(result.success);
+    const [saved] = await db.select().from(schema.notes);
+    assert.equal(saved.id, result.noteId);
+    assert.equal(saved.knowledgeBaseId, owned.id);
+    assert.equal(saved.question, "Question?");
+    assert.equal(saved.answer, "Answer\nsecond line");
+    assert.equal((await getKnowledgeBaseDetailsForUser("note_owner", owned.id))?.notes[0].id, saved.id);
+    assert.equal((await getKnowledgeBaseDashboard("note_owner")).noteCount, 1);
+    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`, "/dashboard"]);
+    failDatabase = true;
+    const failed = await createNote(input);
+    failDatabase = false;
+    assert.ok(!failed.success && failed.code === "CREATE_FAILED");
+    assert.ok(!JSON.stringify(failed).includes("secret"));
+    assert.equal(revalidated.length, 2);
+    await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, owned.id));
+    await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, other.id));
+    revalidated.length = 0;
+    session = { isAuthenticated: false, userId: null };
+  });
 
   await t.test("rejects signed-out and pending sessions without writing", async () => {
     const signedOut = await createKnowledgeBase({ title: "Unauthorized" });

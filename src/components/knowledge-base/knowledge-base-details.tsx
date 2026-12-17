@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowLeft, BookOpen, FileText, FolderOpen, Plus, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, BookOpen, FileText, FolderOpen, Sparkles, Zap } from "lucide-react";
+import { CreateNoteDialog } from "@/components/knowledge-base/create-note-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { KnowledgeBaseDetails as Details } from "@/types/knowledge-base";
@@ -24,11 +25,11 @@ export function KnowledgeBaseDetails({ knowledgeBase }: { knowledgeBase: Details
         <p className="mt-4 max-w-3xl whitespace-pre-wrap break-words text-sm leading-7 text-stone-500">{knowledgeBase.description || "A fresh space for your ideas. Add notes to start connecting the dots."}</p>
         <p className="mt-4 text-[11px] text-stone-400">Created <time dateTime={knowledgeBase.createdAt.toISOString()}>{formattedDate(knowledgeBase.createdAt)}</time></p>
         <div className="mt-6 flex flex-wrap gap-3" aria-describedby="knowledge-base-actions-status">
-          <Button disabled className="h-10 gap-2 px-4"><Plus className="size-4" />Add note</Button>
+          <CreateNoteDialog knowledgeBaseId={knowledgeBase.id} />
           <Button disabled variant="outline" className="h-10 gap-2 px-4"><Zap className="size-4" />Start quiz</Button>
           <Button disabled variant="outline" className="h-10 gap-2 px-4"><Sparkles className="size-4" />Generate notes with AI</Button>
         </div>
-        <p id="knowledge-base-actions-status" className="mt-3 text-xs text-stone-500">Note creation, quizzes, and AI generation are coming soon.</p>
+        <p id="knowledge-base-actions-status" className="mt-3 text-xs text-stone-500">Quizzes and AI generation are coming soon.</p>
       </header>
 
       <section aria-labelledby="notes-title">

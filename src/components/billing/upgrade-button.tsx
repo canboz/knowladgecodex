@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 export function UpgradeButton({ planId }: { planId: string }) {
   return (
     <Show when="signed-in">
-      <CheckoutButton for="user" planId={planId} planPeriod="month" newSubscriptionRedirectUrl="/pricing">
+      <CheckoutButton for="user" planId={planId} planPeriod="month" newSubscriptionRedirectUrl="/billing/complete">
         <Button className="h-10"><Sparkles className="size-4" />Upgrade to Pro</Button>
       </CheckoutButton>
     </Show>

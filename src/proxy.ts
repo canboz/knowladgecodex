@@ -1,6 +1,10 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 
-export default clerkMiddleware();
+export default clerkMiddleware({
+  // Local Windows clocks can drift slightly beyond Clerk's default five seconds.
+  // Keep the allowance bounded and leave production verification at its default.
+  ...(process.env.NODE_ENV === "development" ? { clockSkewInMs: 10_000 } : {}),
+});
 
 export const config = {
   matcher: [

@@ -40,6 +40,7 @@ async function CurrentSubscription() {
 }
 
 export default function PricingPage() {
+  const billingEnabled = isBillingEnabled();
   return (
     <main id="workspace-content" className="mx-auto w-full max-w-5xl px-5 py-16 sm:px-8 sm:py-20">
       <header className="mb-12 text-center"><Badge variant="outline" className="mb-5 rounded-full bg-card px-3 py-1 text-primary">SIMPLE PLANS. MORE POSSIBILITY.</Badge>
@@ -58,7 +59,7 @@ export default function PricingPage() {
           </ul>
         </Card>
         <Card className="gap-5 border border-primary/30 bg-secondary/50 p-6 ring-0 sm:p-8">
-          <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-2xl font-semibold"><Sparkles className="size-5 text-primary" />Pro</h2><Badge>More room to grow</Badge></div><p className="text-sm leading-6 text-muted-foreground">Live pricing and checkout available below.</p>
+          <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-2xl font-semibold"><Sparkles className="size-5 text-primary" />Pro</h2><Badge>More room to grow</Badge></div><p className="text-sm leading-6 text-muted-foreground">{billingEnabled ? "Pricing and checkout available below." : "Pro subscriptions are not available yet."}</p>
           <p className="text-sm text-slate-500">More space for your ideas and discoveries.</p>
           <ul className="space-y-3 text-sm text-slate-600">
             <li className="flex gap-2"><Check className="size-4 shrink-0 text-primary" />Unlimited notes across all knowledge bases</li>
@@ -70,8 +71,15 @@ export default function PricingPage() {
       <section id="subscription-plans" aria-labelledby="subscription-plans-title" className="scroll-mt-28">
       <h2 id="subscription-plans-title" className="mb-5 text-xl font-medium">Choose your plan</h2>
       <Suspense fallback={<div role="status" aria-label="Loading subscription plans"><Skeleton className="h-96 w-full" /></div>}>
-        {isBillingEnabled() ? (
-          <PricingTable for="user" highlightedPlan="pro" newSubscriptionRedirectUrl="/pricing" />
+        {billingEnabled ? (
+          <PricingTable
+            for="user"
+            highlightedPlan="pro"
+            newSubscriptionRedirectUrl="/billing/complete"
+            // Benefits are described above with readable labels. Keep the catalog
+            // focused on Clerk-managed prices and checkout, not internal feature names.
+            appearance={{ elements: { pricingTableCardFeaturesList: { display: "none" } } }}
+          />
         ) : (
           <Card className="border-border p-6 ring-0">
             <p className="text-sm text-slate-600">Subscriptions are not available yet. You can continue using Free with up to three notes.</p>

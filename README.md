@@ -40,7 +40,16 @@ transaction; deletion restores Free capacity. Downgrade preserves every note, bu
 only the three oldest notes across the account can be read, edited, or used in
 quizzes. Creation time and UUID break ties consistently. Restricted notes expose
 only IDs and creation dates for deletion; no question or answer is sent to the
-client. Pro restores full access. AI generation is not implemented yet.
+client. Pro restores full access. AI generation is not connected to the UI yet.
+
+## AI notes service
+
+The official OpenAI SDK powers a server-only educational note generator at
+`src/services/ai-notes.ts`. It accepts a title and description and returns exactly
+20 validated question-and-answer pairs using Responses API Structured Outputs
+and Zod. Set `OPENAI_API_KEY` and `OPENAI_MODEL` in `.env.local` before use.
+See [the service guide](docs/ai-notes-service.md) for setup, typed errors, and
+authorization requirements. Run `npm run test:ai-notes` for mocked API tests.
 
 ## Create a knowledge base
 

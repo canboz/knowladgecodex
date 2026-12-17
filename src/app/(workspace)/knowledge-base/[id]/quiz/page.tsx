@@ -5,7 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import { QuizSession } from "@/components/knowledge-base/quiz-session";
-import { KnowledgeBaseDetailsSkeleton } from "@/components/knowledge-base/details-skeleton";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getKnowledgeBaseDetailsForUser } from "@/services/knowledge-bases";
@@ -44,5 +44,5 @@ async function QuizContent({ params }: Props) {
 }
 
 export default function KnowledgeBaseQuizPage({ params }: Props) {
-  return <Suspense fallback={<KnowledgeBaseDetailsSkeleton />}><QuizContent params={params} /></Suspense>;
+  return <Suspense fallback={<PageSkeleton compact label="Loading your quiz" />}><QuizContent params={params} /></Suspense>;
 }

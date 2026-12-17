@@ -6,7 +6,7 @@ import { getCurrentUserBilling } from "@/services/billing";
 import { BILLING_FEATURES } from "@/lib/billing/config";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/shared/page-skeleton";
 
 export const metadata: Metadata = { title: "Billing | Knowledge Base" };
 
@@ -32,5 +32,5 @@ async function BillingContent() {
 }
 
 export default function BillingPage() {
-  return <Suspense fallback={<Skeleton className="mx-auto mt-10 h-72 w-full max-w-3xl" />}><BillingContent /></Suspense>;
+  return <Suspense fallback={<PageSkeleton compact label="Loading your subscription" />}><BillingContent /></Suspense>;
 }

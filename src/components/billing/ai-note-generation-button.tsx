@@ -77,7 +77,7 @@ export function AiNoteGenerationButton({ hasAccess, knowledgeBaseId }: { hasAcce
           <DialogFooter>
             <Button ref={cancelRef} variant="outline" disabled={pending} onClick={() => changeOpen(false)}>Cancel</Button>
             <Button disabled={pending} onClick={generate}>
-              {pending ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+              {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <Sparkles className="size-4" />}
               <span role="status">{pending ? "Generating notes..." : "Generate 20 notes"}</span>
             </Button>
           </DialogFooter>

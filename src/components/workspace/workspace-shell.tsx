@@ -17,7 +17,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           <span className="flex size-9 items-center justify-center rounded-lg bg-secondary text-primary"><Sprout className="size-5" /></span>
           <div><p className="text-xs font-medium">Personal workspace</p><p className="mt-1 text-xs text-slate-500">A little room to grow</p></div>
         </div>
-        <p className="mb-3 px-3 text-xs font-semibold tracking-[0.18em] text-slate-400">YOUR LIBRARY</p>
+        <p className="mb-3 px-3 text-xs font-semibold tracking-[0.18em] text-muted-foreground">YOUR LIBRARY</p>
         <Suspense fallback={<Skeleton className="h-32 w-full" />}><WorkspaceNav /></Suspense>
         <div className="mt-auto rounded-xl border border-border bg-secondary p-4">
           <Sparkles className="mb-3 size-5 text-primary" /><p className="text-sm font-medium">Make room for more.</p>

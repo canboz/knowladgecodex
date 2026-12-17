@@ -26,12 +26,20 @@ export async function insertGeneratedNotes(userId: string, knowledgeBaseId: stri
   // One PostgreSQL statement: either every note is inserted or the entire insert rolls back.
   // Recheck ownership and the reservation after the external AI call.
   const result = await getDb().execute(sql`
+    with reservation as (
+      update ai_note_generation
+      set token = gen_random_uuid()
+      where user_id = ${userId} and token = ${token}::uuid
+        and next_allowed_at > now()
+        and exists (select 1 from knowledge_bases where id = ${knowledgeBaseId}::uuid and user_id = ${userId})
+      returning user_id
+    )
     insert into notes (knowledge_base_id, question, answer)
     select kb.id, item.question, item.answer
     from knowledge_bases kb
     cross join jsonb_to_recordset(${JSON.stringify(notes)}::jsonb) as item(question text, answer text)
     where kb.id = ${knowledgeBaseId}::uuid and kb.user_id = ${userId}
-      and exists (select 1 from ai_note_generation where user_id = ${userId} and token = ${token}::uuid)
+      and exists (select 1 from reservation)
     returning id
   `);
   return result.rows.length;

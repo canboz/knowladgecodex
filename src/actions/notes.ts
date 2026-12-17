@@ -6,7 +6,13 @@ import { createNoteSchema, deleteNoteSchema, updateNoteSchema, type CreateNoteIn
 import { createNoteForUser, deleteNoteForUser, updateNoteForUser } from "@/services/notes";
 
 export async function deleteNote(input: DeleteNoteInput): Promise<DeleteNoteResult> {
-  const { isAuthenticated, userId } = await auth();
+  let session: Awaited<ReturnType<typeof auth>>;
+  try {
+    session = await auth();
+  } catch {
+    return { success: false, code: "DELETE_FAILED", message: "We couldn't verify your session. Please try again." };
+  }
+  const { isAuthenticated, userId } = session;
   if (!isAuthenticated || !userId) {
     return { success: false, code: "UNAUTHENTICATED", message: "Your session has expired. Please sign in again." };
   }
@@ -29,13 +35,20 @@ export async function deleteNote(input: DeleteNoteInput): Promise<DeleteNoteResu
   revalidatePath("/knowledge-base/[id]", "page");
   revalidatePath("/knowledge-base/[id]/quiz", "page");
   revalidatePath("/dashboard");
+  revalidatePath("/quiz");
   revalidatePath("/pricing");
   revalidatePath("/billing");
   return { success: true, noteId: deleted.id };
 }
 
 export async function updateNote(input: UpdateNoteInput): Promise<UpdateNoteResult> {
-  const { isAuthenticated, userId } = await auth();
+  let session: Awaited<ReturnType<typeof auth>>;
+  try {
+    session = await auth();
+  } catch {
+    return { success: false, code: "UPDATE_FAILED", message: "We couldn't verify your session. Please try again." };
+  }
+  const { isAuthenticated, userId } = session;
   if (!isAuthenticated || !userId) {
     return { success: false, code: "UNAUTHENTICATED", message: "Your session has expired. Please sign in again." };
   }
@@ -59,7 +72,13 @@ export async function updateNote(input: UpdateNoteInput): Promise<UpdateNoteResu
 }
 
 export async function createNote(input: CreateNoteInput): Promise<CreateNoteResult> {
-  const { isAuthenticated, userId } = await auth();
+  let session: Awaited<ReturnType<typeof auth>>;
+  try {
+    session = await auth();
+  } catch {
+    return { success: false, code: "CREATE_FAILED", message: "We couldn't verify your session. Please try again." };
+  }
+  const { isAuthenticated, userId } = session;
   if (!isAuthenticated || !userId) {
     return { success: false, code: "UNAUTHENTICATED", message: "Your session has expired. Please sign in again." };
   }
@@ -83,7 +102,9 @@ export async function createNote(input: CreateNoteInput): Promise<CreateNoteResu
   }
 
   revalidatePath(`/knowledge-base/${parsed.data.knowledgeBaseId}`);
+  revalidatePath(`/knowledge-base/${parsed.data.knowledgeBaseId}/quiz`);
   revalidatePath("/dashboard");
+  revalidatePath("/quiz");
   revalidatePath("/pricing");
   revalidatePath("/billing");
   return { success: true, noteId: created.id };

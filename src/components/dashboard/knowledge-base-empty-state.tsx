@@ -12,7 +12,7 @@ export function KnowledgeBaseEmptyState() {
       <h3 className="text-xl font-medium tracking-tight">Big ideas start with a little space.</h3>
       <p className="mb-6 mt-3 max-w-sm text-sm leading-6 text-slate-500">Your knowledge bases will live here. A home for the notes, discoveries, and ideas you want to keep.</p>
       <CreateKnowledgeBaseDialog label="Create your first knowledge base" />
-      <div className="mt-7 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-400"><span className="flex items-center gap-1.5"><BookOpen className="size-3" />Keep ideas together</span><span className="flex items-center gap-1.5"><Sprout className="size-3" />Learn at your own pace</span></div>
+      <div className="mt-7 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><BookOpen className="size-3" />Keep ideas together</span><span className="flex items-center gap-1.5"><Sprout className="size-3" />Learn at your own pace</span></div>
     </div>
   );
 }

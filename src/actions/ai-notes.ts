@@ -44,6 +44,7 @@ export async function generateNotesWithAi(input: GenerateNotesActionInput): Prom
   revalidatePath(`/knowledge-base/${knowledgeBaseId}`);
   revalidatePath(`/knowledge-base/${knowledgeBaseId}/quiz`);
   revalidatePath("/dashboard");
+  revalidatePath("/quiz");
   revalidatePath("/billing");
   revalidatePath("/pricing");
   return { success: true, count: AI_NOTE_COUNT };

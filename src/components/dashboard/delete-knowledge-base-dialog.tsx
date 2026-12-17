@@ -39,6 +39,7 @@ export function DeleteKnowledgeBaseDialog({ knowledgeBase }: { knowledgeBase: { 
         changeOpen(false);
         toast.success("Knowledge base and its associated notes deleted.");
         router.refresh();
+        requestAnimationFrame(() => document.getElementById("knowledge-bases-title")?.focus());
       } catch {
         const message = "Something went wrong. Please try again.";
         setError(message);
@@ -54,7 +55,7 @@ export function DeleteKnowledgeBaseDialog({ knowledgeBase }: { knowledgeBase: { 
       <DialogTrigger render={<Button variant="destructive" aria-label={`Delete knowledge base: ${knowledgeBase.title}`} />}>
         <Trash2 className="size-3.5" />Delete
       </DialogTrigger>
-      <DialogContent role="alertdialog" initialFocus={cancelRef} showCloseButton={!pending} className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent role="alertdialog" aria-busy={pending} initialFocus={cancelRef} showCloseButton={!pending} className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Delete knowledge base?</DialogTitle>
           <DialogDescription className="break-words">
@@ -65,7 +66,7 @@ export function DeleteKnowledgeBaseDialog({ knowledgeBase }: { knowledgeBase: { 
         <DialogFooter>
           <Button ref={cancelRef} type="button" variant="outline" disabled={pending} onClick={() => changeOpen(false)}>Cancel</Button>
           <Button type="button" variant="destructive" disabled={pending} onClick={confirmDelete}>
-            {pending ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+            {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <Trash2 className="size-4" />}
             {pending ? "Deleting…" : "Delete knowledge base"}
           </Button>
         </DialogFooter>

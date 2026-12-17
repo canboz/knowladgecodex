@@ -6,7 +6,13 @@ import { createKnowledgeBaseSchema, deleteKnowledgeBaseSchema, updateKnowledgeBa
 import { createKnowledgeBaseForUser, deleteKnowledgeBaseForUser, updateKnowledgeBaseForUser } from "@/services/knowledge-bases";
 
 export async function createKnowledgeBase(input: CreateKnowledgeBaseInput): Promise<CreateKnowledgeBaseResult> {
-  const { isAuthenticated, userId } = await auth();
+  let session: Awaited<ReturnType<typeof auth>>;
+  try {
+    session = await auth();
+  } catch {
+    return { success: false, code: "CREATE_FAILED", message: "We couldn't verify your session. Please try again." };
+  }
+  const { isAuthenticated, userId } = session;
   if (!isAuthenticated || !userId) {
     return { success: false, code: "UNAUTHENTICATED", message: "Your session has expired. Please sign in again." };
   }
@@ -26,11 +32,18 @@ export async function createKnowledgeBase(input: CreateKnowledgeBaseInput): Prom
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/quiz");
   return { success: true, knowledgeBaseId: created.id };
 }
 
 export async function updateKnowledgeBase(input: UpdateKnowledgeBaseInput): Promise<UpdateKnowledgeBaseResult> {
-  const { isAuthenticated, userId } = await auth();
+  let session: Awaited<ReturnType<typeof auth>>;
+  try {
+    session = await auth();
+  } catch {
+    return { success: false, code: "UPDATE_FAILED", message: "We couldn't verify your session. Please try again." };
+  }
+  const { isAuthenticated, userId } = session;
   if (!isAuthenticated || !userId) {
     return { success: false, code: "UNAUTHENTICATED", message: "Your session has expired. Please sign in again." };
   }
@@ -54,12 +67,20 @@ export async function updateKnowledgeBase(input: UpdateKnowledgeBaseInput): Prom
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/quiz");
   revalidatePath(`/knowledge-base/${updated.id}`);
+  revalidatePath(`/knowledge-base/${updated.id}/quiz`);
   return { success: true, knowledgeBaseId: updated.id };
 }
 
 export async function deleteKnowledgeBase(input: DeleteKnowledgeBaseInput): Promise<DeleteKnowledgeBaseResult> {
-  const { isAuthenticated, userId } = await auth();
+  let session: Awaited<ReturnType<typeof auth>>;
+  try {
+    session = await auth();
+  } catch {
+    return { success: false, code: "DELETE_FAILED", message: "We couldn't verify your session. Please try again." };
+  }
+  const { isAuthenticated, userId } = session;
   if (!isAuthenticated || !userId) {
     return { success: false, code: "UNAUTHENTICATED", message: "Your session has expired. Please sign in again." };
   }
@@ -82,7 +103,10 @@ export async function deleteKnowledgeBase(input: DeleteKnowledgeBaseInput): Prom
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/quiz");
   revalidatePath(`/knowledge-base/${deleted.id}`);
+  revalidatePath("/billing");
+  revalidatePath("/pricing");
   revalidatePath("/knowledge-base/[id]", "page");
   revalidatePath("/knowledge-base/[id]/quiz", "page");
   return { success: true, knowledgeBaseId: deleted.id };

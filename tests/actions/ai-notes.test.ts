@@ -115,6 +115,12 @@ test("AI generation action with real PostgreSQL authorization, cooldown and atom
     assert.equal(await queries.insertGeneratedNotes("owner", base.id, randomUUID(), [{ question: "Q", answer: "A" }]), 0);
     assert.equal(await queries.reserveAiGeneration("another_user", randomUUID()), true);
   });
+  await t.test("expired reservations cannot save even without a replacement", async () => {
+    const token = randomUUID();
+    await db.update(schema.aiNoteGeneration).set({ token, nextAllowedAt: new Date(0) }).where(eq(schema.aiNoteGeneration.userId, "owner"));
+    assert.equal(await queries.insertGeneratedNotes("owner", base.id, token, [{ question: "Q", answer: "A" }]), 0);
+    await db.update(schema.aiNoteGeneration).set({ nextAllowedAt: new Date(Date.now() + 120_000) }).where(eq(schema.aiNoteGeneration.userId, "owner"));
+  });
   await t.test("a constraint failure rolls back the whole batch", async () => {
     const [reservation] = await db.select().from(schema.aiNoteGeneration).where(eq(schema.aiNoteGeneration.userId, "owner"));
     await assert.rejects(queries.insertGeneratedNotes("owner", base.id, reservation.token, [
@@ -122,5 +128,16 @@ test("AI generation action with real PostgreSQL authorization, cooldown and atom
     ]));
     const count = await db.execute(sql`select count(*)::int as total from notes`);
     assert.equal(count.rows[0].total, 20);
+    const [retained] = await db.select().from(schema.aiNoteGeneration).where(eq(schema.aiNoteGeneration.userId, "owner"));
+    assert.equal(retained.token, reservation.token);
+  });
+  await t.test("concurrent saves consume a reservation exactly once", async () => {
+    const [reservation] = await db.select().from(schema.aiNoteGeneration).where(eq(schema.aiNoteGeneration.userId, "owner"));
+    const saves = await Promise.all([
+      queries.insertGeneratedNotes("owner", base.id, reservation.token, [{ question: "Once?", answer: "Yes" }]),
+      queries.insertGeneratedNotes("owner", base.id, reservation.token, [{ question: "Again?", answer: "No" }]),
+    ]);
+    assert.equal(saves.reduce((total, value) => total + value, 0), 1);
+    assert.equal(await queries.insertGeneratedNotes("owner", base.id, reservation.token, [{ question: "Replay?", answer: "No" }]), 0);
   });
 });

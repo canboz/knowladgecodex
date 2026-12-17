@@ -67,7 +67,7 @@ export function DeleteNoteDialog({ note, open, onOpenChange, triggerRef }: Props
         <DialogFooter>
           <Button ref={cancelRef} type="button" variant="outline" disabled={pending} onClick={() => changeOpen(false)}>Cancel</Button>
           <Button type="button" variant="destructive" disabled={pending} onClick={confirmDelete}>
-            {pending ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+            {pending ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <Trash2 className="size-4" />}
             {pending ? "Deleting..." : "Delete Note"}
           </Button>
         </DialogFooter>

@@ -6,7 +6,7 @@ import { AuthControls } from "@/components/shared/auth-controls";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 backdrop-blur-md border-b border-slate-200 bg-background text-slate-900">
+    <><a href="#workspace-content" className="sr-only fixed left-4 top-4 z-50 rounded-lg bg-card px-4 py-2 focus:not-sr-only">Skip to content</a><header className="sticky top-0 z-40 backdrop-blur-md border-b border-slate-200 bg-background text-slate-900">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-5 px-5 sm:px-8">
         <AppLogo />
         <nav aria-label="Main navigation" className="hidden items-center gap-8 text-sm text-slate-600 [&_a:hover]:text-primary md:flex">
@@ -27,6 +27,6 @@ export function SiteHeader() {
           </nav>
         </details>
       </div>
-    </header>
+    </header></>
   );
 }

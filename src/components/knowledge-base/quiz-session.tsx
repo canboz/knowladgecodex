@@ -38,11 +38,11 @@ export function QuizSession({ notes, knowledgeBaseId }: { notes: QuizNote[]; kno
 
   if (finished) {
     return (
-      <section aria-labelledby="quiz-results-title" className="space-y-6">
+      <section aria-labelledby="quiz-results-title" className="mx-auto max-w-3xl space-y-6">
         <Card className="border border-border bg-card p-6 ring-0 sm:p-8">
           <h2 id="quiz-results-title" ref={element => { element?.focus(); }} tabIndex={-1} className="text-2xl font-medium tracking-tight">Quiz results</h2>
           <p className="text-sm text-slate-500">You have reviewed every question. Here is how you did.</p>
-          <dl className="grid grid-cols-2 gap-5">
+          <dl className="grid grid-cols-2 gap-3 sm:gap-5">
             {[
               ["Total questions", notes.length],
               ["Correct answers", correctCount],
@@ -69,15 +69,15 @@ export function QuizSession({ notes, knowledgeBaseId }: { notes: QuizNote[]; kno
       <div className="space-y-3">
         <p role="status" className="text-sm text-slate-500">Question {currentIndex + 1} of {notes.length} · {answeredCount} answered</p>
         <div role="progressbar" aria-label="Quiz progress" aria-valuemin={0} aria-valuemax={notes.length} aria-valuenow={currentIndex + 1} aria-valuetext={`Question ${currentIndex + 1} of ${notes.length}`} className="h-2 overflow-hidden rounded-full bg-secondary">
-          <div className="h-full rounded-full bg-secondary transition-[width]" style={{ width: `${((currentIndex + 1) / notes.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${((currentIndex + 1) / notes.length) * 100}%` }} />
         </div>
       </div>
-      <Card className="min-w-0 gap-0 border border-border bg-card p-6 ring-0 sm:p-8">
+      <Card className="min-w-0 min-h-80 gap-0 border border-border bg-card p-6 ring-0 sm:p-8">
         <div aria-live="polite" aria-atomic="true">
           <p className="mb-3 text-xs font-semibold tracking-[0.13em] text-primary">QUESTION</p>
-          <h2 className="whitespace-pre-wrap break-words text-xl font-medium leading-8">{note.question}</h2>
+          <h2 className="whitespace-pre-wrap break-words text-xl font-semibold leading-8 sm:text-2xl sm:leading-9">{note.question}</h2>
         </div>
-        <div id={answerId} aria-live="polite" aria-atomic="true" className="mt-6 border-t border-border pt-6">
+        <div id={answerId} aria-live="polite" aria-atomic="true" className="mt-6 rounded-xl border border-border bg-muted/30 p-5">
           {answerVisible ? (
             <>
               <p className="mb-3 text-xs font-semibold tracking-[0.13em] text-primary">ANSWER</p>

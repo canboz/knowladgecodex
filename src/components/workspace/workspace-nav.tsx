@@ -18,7 +18,8 @@ export function WorkspaceNav({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label="Workspace navigation" className="space-y-1.5">
       {navigation.map(({ label, href, icon: Icon }) => {
         const isDetails = pathname.startsWith("/knowledge-base/") || pathname.startsWith("/knowledge-bases/");
-        const active = href === "/dashboard#knowledge-bases" ? isDetails : pathname === href;
+        const isQuiz = pathname === "/quiz" || pathname.endsWith("/quiz");
+        const active = href === "/quiz" ? isQuiz : href === "/dashboard#knowledge-bases" ? isDetails && !isQuiz : pathname === href;
         return (
           <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
             className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${active ? "bg-secondary font-medium text-primary" : "text-slate-500 hover:bg-secondary hover:text-slate-900"}`}>

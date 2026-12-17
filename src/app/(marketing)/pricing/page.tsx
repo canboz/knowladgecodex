@@ -41,43 +41,40 @@ async function CurrentSubscription() {
 
 export default function PricingPage() {
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-12 sm:px-8">
-      <header className="mb-10 text-center">
-        <h1 className="text-3xl font-medium tracking-tight">Plans for your growing knowledge</h1>
+    <main id="workspace-content" className="mx-auto w-full max-w-5xl px-5 py-16 sm:px-8 sm:py-20">
+      <header className="mb-12 text-center"><Badge variant="outline" className="mb-5 rounded-full bg-card px-3 py-1 text-primary">SIMPLE PLANS. MORE POSSIBILITY.</Badge>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">Plans for your growing knowledge</h1>
         <p className="mt-4 text-sm text-slate-500">Start with three notes. Upgrade for more room to learn.</p>
       </header>
-      <Suspense fallback={<Skeleton className="mb-8 h-32 w-full" />}><CurrentSubscription /></Suspense>
+      <Suspense fallback={<div role="status" aria-label="Loading your subscription"><Skeleton className="mb-8 h-32 w-full" /></div>}><CurrentSubscription /></Suspense>
       <section aria-label="Compare Free and Pro" className="mb-10 grid gap-5 md:grid-cols-2">
-        <Card className="gap-4 border-border bg-card p-6 ring-0 sm:p-8">
-          <h2 className="text-2xl font-medium">Free</h2>
+        <Card className="gap-5 border border-border bg-card p-6 ring-0 sm:p-8">
+          <h2 className="text-2xl font-semibold">Free</h2><p className="text-4xl font-semibold tracking-tight">$0 <span className="text-sm font-normal text-muted-foreground">to get started</span></p>
           <p className="text-sm text-slate-500">A simple place to start collecting knowledge.</p>
-          <ul className="space-y-3 text-sm text-slate-600">
+          <ul className="space-y-4 text-sm leading-6 text-slate-600">
             <li className="flex gap-2"><Check className="size-4 shrink-0 text-primary" />Up to {FREE_NOTE_LIMIT} notes total across all knowledge bases</li>
             <li className="flex gap-2"><Check className="size-4 shrink-0 text-primary" />Create, edit, and organize notes</li>
             <li className="flex gap-2"><Check className="size-4 shrink-0 text-primary" />Practice with interactive quizzes</li>
           </ul>
         </Card>
-        <Card className="gap-4 border-border bg-secondary p-6 ring-0 sm:p-8">
-          <h2 className="flex items-center gap-2 text-2xl font-medium"><Sparkles className="size-5 text-primary" />Pro</h2>
+        <Card className="gap-5 border border-primary/30 bg-secondary/50 p-6 ring-0 sm:p-8">
+          <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-2xl font-semibold"><Sparkles className="size-5 text-primary" />Pro</h2><Badge>More room to grow</Badge></div><p className="text-sm leading-6 text-muted-foreground">Live pricing and checkout available below.</p>
           <p className="text-sm text-slate-500">More space for your ideas and discoveries.</p>
           <ul className="space-y-3 text-sm text-slate-600">
             <li className="flex gap-2"><Check className="size-4 shrink-0 text-primary" />Unlimited notes across all knowledge bases</li>
-            <li className="flex gap-2"><Check className="size-4 shrink-0 text-primary" />AI-powered note generation (coming soon)</li>
+            <li className="flex gap-2"><Check className="size-4 shrink-0 text-primary" />AI-powered question and answer generation</li>
             <li className="flex gap-2"><Check className="size-4 shrink-0 text-primary" />Everything included in Free</li>
           </ul>
         </Card>
       </section>
-      <section id="subscription-plans" aria-labelledby="subscription-plans-title" className="scroll-mt-8">
+      <section id="subscription-plans" aria-labelledby="subscription-plans-title" className="scroll-mt-28">
       <h2 id="subscription-plans-title" className="mb-5 text-xl font-medium">Choose your plan</h2>
-      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <Suspense fallback={<div role="status" aria-label="Loading subscription plans"><Skeleton className="h-96 w-full" /></div>}>
         {isBillingEnabled() ? (
           <PricingTable for="user" highlightedPlan="pro" newSubscriptionRedirectUrl="/pricing" />
         ) : (
           <Card className="border-border p-6 ring-0">
             <p className="text-sm text-slate-600">Subscriptions are not available yet. You can continue using Free with up to three notes.</p>
-            {process.env.NODE_ENV === "development" && (
-              <p className="text-sm leading-6 text-slate-500">Enable User Billing in the <a href="https://dashboard.clerk.com/~/billing/settings" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Clerk Dashboard</a> using the development gateway, publish Free and Pro, then set <code>CLERK_BILLING_ENABLED=true</code> in <code>.env.local</code> and restart the development server.</p>
-            )}
           </Card>
         )}
       </Suspense>

@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-type Props = { mode: "create"; knowledgeBaseId: string } | { mode: "edit"; note: Pick<Note, "id" | "question" | "answer"> };
+type Props = { mode: "create"; knowledgeBaseId: string; disabled?: boolean } | { mode: "edit"; note: Pick<Note, "id" | "question" | "answer"> };
 
 export function NoteDialog(props: Props) {
   const editing = props.mode === "edit";
@@ -36,6 +36,7 @@ export function NoteDialog(props: Props) {
 
   function changeOpen(next: boolean) {
     if (submitting.current) return;
+    if (next && !editing && props.disabled) return;
     setOpen(next);
     setQuestion(initialQuestion);
     setAnswer(initialAnswer);
@@ -47,6 +48,7 @@ export function NoteDialog(props: Props) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
+    if (!editing && props.disabled) return;
     setServerError(undefined);
     const parsed = editing
       ? updateNoteSchema.safeParse({ noteId: props.note.id, question, answer })
@@ -97,7 +99,7 @@ export function NoteDialog(props: Props) {
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <DialogTrigger render={<Button className="h-10 gap-2 px-4" />}><Plus className="size-4" />Add Note</DialogTrigger>
+        <DialogTrigger disabled={props.disabled} render={<Button disabled={props.disabled} title={props.disabled ? "Your Free note limit is reached. Upgrade to Pro to add more notes." : undefined} className="h-10 gap-2 px-4" />}><Plus className="size-4" />Add Note</DialogTrigger>
       )}
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!pending} finalFocus={editing ? menuTrigger : undefined}>
         <DialogHeader>

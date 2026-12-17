@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { KnowledgeBaseDetails } from "@/components/knowledge-base/knowledge-base-details";
 import { KnowledgeBaseDetailsSkeleton } from "@/components/knowledge-base/details-skeleton";
 import { getKnowledgeBaseDetailsForUser } from "@/services/knowledge-bases";
+import { getNoteUsageForUser } from "@/services/billing";
 
 export const metadata: Metadata = { title: "Knowledge Base Details | Knowledge Base" };
 
@@ -13,9 +14,9 @@ type Props = { params: Promise<{ id: string }> };
 async function DetailsContent({ params }: Props) {
   const { userId } = await auth.protect({ unauthenticatedUrl: "/sign-in" });
   const { id } = await params;
-  const knowledgeBase = await getKnowledgeBaseDetailsForUser(userId, id);
+  const [knowledgeBase, usage] = await Promise.all([getKnowledgeBaseDetailsForUser(userId, id), getNoteUsageForUser(userId)]);
   if (!knowledgeBase) notFound();
-  return <KnowledgeBaseDetails knowledgeBase={knowledgeBase} />;
+  return <KnowledgeBaseDetails knowledgeBase={knowledgeBase} usage={usage} />;
 }
 
 export default function KnowledgeBaseDetailsPage({ params }: Props) {

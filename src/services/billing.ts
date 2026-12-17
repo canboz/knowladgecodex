@@ -1,6 +1,8 @@
 import "server-only";
 
 import { auth, clerkClient } from "@clerk/nextjs/server";
+import { countNotesForUser } from "@/db/queries/notes";
+import type { NoteUsage } from "@/types/billing";
 import { BILLING_FEATURES, BILLING_PLANS, FREE_NOTE_LIMIT, type BillingFeature, type SubscriptionPlan } from "@/lib/billing/config";
 
 export async function getNoteAccessLimitForUser(userId: string): Promise<number | null> {
@@ -14,6 +16,20 @@ export type UserBilling = {
   plan: SubscriptionPlan;
   features: Record<BillingFeature, boolean>;
 };
+
+export async function getNoteUsageForUser(userId: string): Promise<NoteUsage> {
+  const billing = await getCurrentUserBilling();
+  if (!billing || billing.userId !== userId) throw new Error("Authenticated billing identity required.");
+  const noteCount = await countNotesForUser(userId);
+  const noteLimit = billing.features[BILLING_FEATURES.unlimitedNotes] ? null : FREE_NOTE_LIMIT;
+  return {
+    plan: billing.plan,
+    noteCount,
+    noteLimit,
+    canCreateNote: noteLimit === null || noteCount < noteLimit,
+    canGenerateAiNotes: billing.features[BILLING_FEATURES.aiNoteGeneration],
+  };
+}
 
 // Read verified session claims on every request. Do not cache across users or use metadata.
 export async function getCurrentUserBilling(): Promise<UserBilling | null> {

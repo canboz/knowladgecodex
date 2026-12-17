@@ -15,6 +15,8 @@ test("personal billing authorization and SDK subscription reads", async t => {
   let failAuth = false;
   let failBilling = false;
   let clientCalls = 0;
+  let noteTotal = 0;
+  const countedUsers: string[] = [];
   const checks: string[] = [];
   const requestedUsers: string[] = [];
   const subscription = { id: "subscription_fixture", status: "active" };
@@ -27,6 +29,7 @@ test("personal billing authorization and SDK subscription reads", async t => {
   }).outputText;
   runInNewContext(compiled, { exports, require: (name: string) => {
     if (name === "server-only") return {};
+    if (name === "@/db/queries/notes") return { countNotesForUser: async (userId: string) => { countedUsers.push(userId); return noteTotal; } };
     if (name === "@/lib/billing/config") return requireModule(path.resolve("src/lib/billing/config.ts"));
     if (name === "@clerk/nextjs/server") return {
       auth: async () => {
@@ -120,5 +123,33 @@ test("personal billing authorization and SDK subscription reads", async t => {
     planPages = [];
     catalogOffsets.length = 0;
     assert.equal(await billing.getProCheckoutPlanId(), null);
+  });
+
+  await t.test("account usage blocks Free creation at three, includes restricted notes, and respects feature grants", async () => {
+    session = { isAuthenticated: true, userId: "usage_user" };
+    grants = new Set(["plan:user:free"]);
+    noteTotal = 2;
+    let usage = await billing.getNoteUsageForUser("usage_user");
+    assert.equal(usage.plan, "free");
+    assert.equal(usage.noteCount, 2);
+    assert.equal(usage.noteLimit, 3);
+    assert.equal(usage.canCreateNote, true);
+    assert.equal(usage.canGenerateAiNotes, false);
+    for (const total of [3, 7]) {
+      noteTotal = total;
+      usage = await billing.getNoteUsageForUser("usage_user");
+      assert.equal(usage.noteCount, total);
+      assert.equal(usage.canCreateNote, false);
+    }
+    grants = new Set(["plan:user:pro", "feature:user:unlimited_notes", "feature:user:ai_note_generation"]);
+    usage = await billing.getNoteUsageForUser("usage_user");
+    assert.equal(usage.plan, "pro");
+    assert.equal(usage.noteLimit, null);
+    assert.equal(usage.canCreateNote, true);
+    assert.equal(usage.canGenerateAiNotes, true);
+    assert.ok(countedUsers.every(id => id === "usage_user"));
+    await assert.rejects(billing.getNoteUsageForUser("another_user"), /Authenticated billing identity required/);
+    session = { isAuthenticated: false, userId: null };
+    await assert.rejects(billing.getNoteUsageForUser("usage_user"), /Authenticated billing identity required/);
   });
 });

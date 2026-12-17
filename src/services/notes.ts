@@ -1,7 +1,11 @@
 import "server-only";
 
-import { insertOwnedNote, updateOwnedNote } from "@/db/queries/notes";
-import type { CreateNoteInput, UpdateNoteInput } from "@/schemas/note";
+import { deleteOwnedNote, insertOwnedNote, updateOwnedNote } from "@/db/queries/notes";
+import type { CreateNoteInput, DeleteNoteInput, UpdateNoteInput } from "@/schemas/note";
+
+export async function deleteNoteForUser(userId: string, input: DeleteNoteInput) {
+  return deleteOwnedNote(userId, input.noteId);
+}
 
 export async function updateNoteForUser(userId: string, input: UpdateNoteInput) {
   return updateOwnedNote(userId, input);

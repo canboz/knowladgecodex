@@ -8,6 +8,11 @@ export const createNoteSchema = z.strictObject({
 });
 
 export type CreateNoteInput = z.input<typeof createNoteSchema>;
+export const deleteNoteSchema = z.strictObject({ noteId: z.uuid("Invalid note ID.") });
+export type DeleteNoteInput = z.input<typeof deleteNoteSchema>;
+export type DeleteNoteResult =
+  | { success: true; noteId: string }
+  | { success: false; code: "UNAUTHENTICATED" | "VALIDATION_ERROR" | "NOT_FOUND" | "DELETE_FAILED"; message: string };
 export const updateNoteSchema = createNoteSchema.omit({ knowledgeBaseId: true }).extend({
   noteId: z.uuid("Invalid note ID."),
 });

@@ -34,7 +34,7 @@ export function KnowledgeBaseDetails({ knowledgeBase }: { knowledgeBase: Details
       </header>
 
       <section aria-labelledby="notes-title">
-        <div className="mb-5 flex items-center justify-between gap-3"><h2 id="notes-title" className="text-lg font-medium tracking-tight">Your notes <span className="ml-1 text-sm text-stone-400">({noteCount})</span></h2><span className="text-xs text-stone-400">Newest first</span></div>
+        <div className="mb-5 flex items-center justify-between gap-3"><h2 id="notes-title" tabIndex={-1} className="text-lg font-medium tracking-tight">Your notes <span className="ml-1 text-sm text-stone-400">({noteCount})</span></h2><span className="text-xs text-stone-400">Newest first</span></div>
         {noteCount ? (
           <div className="grid items-start gap-5 lg:grid-cols-2">
             {knowledgeBase.notes.map(note => (

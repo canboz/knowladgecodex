@@ -5,6 +5,16 @@ import { getDb } from "@/db";
 import { knowledgeBases, notes } from "@/db/schema";
 import type { CreateNoteInput, UpdateNoteInput } from "@/schemas/note";
 
+export async function deleteOwnedNote(userId: string, noteId: string) {
+  const db = getDb();
+  // Ownership and deletion share one statement so unauthorized notes cannot be removed.
+  const [deleted] = await db.delete(notes).where(and(
+    eq(notes.id, noteId),
+    inArray(notes.knowledgeBaseId, db.select({ id: knowledgeBases.id }).from(knowledgeBases).where(eq(knowledgeBases.userId, userId))),
+  )).returning({ id: notes.id, knowledgeBaseId: notes.knowledgeBaseId });
+  return deleted ?? null;
+}
+
 export async function updateOwnedNote(userId: string, input: UpdateNoteInput) {
   const db = getDb();
   // Authorize the parent within the UPDATE; never trust a client-supplied owner.

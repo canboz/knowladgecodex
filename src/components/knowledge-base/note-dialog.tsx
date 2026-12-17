@@ -2,7 +2,8 @@
 
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Ellipsis, LoaderCircle, Pencil, Plus } from "lucide-react";
+import { Ellipsis, LoaderCircle, Pencil, Plus, Trash2 } from "lucide-react";
+import { DeleteNoteDialog } from "./delete-note-dialog";
 import { toast } from "sonner";
 import { createNote, updateNote } from "@/actions/notes";
 import { createNoteSchema, updateNoteSchema, type NoteFieldErrors } from "@/schemas/note";
@@ -22,6 +23,7 @@ export function NoteDialog(props: Props) {
   const router = useRouter();
   const id = useId();
   const [open, setOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [question, setQuestion] = useState(initialQuestion);
   const [answer, setAnswer] = useState(initialAnswer);
   const [errors, setErrors] = useState<NoteFieldErrors>({});
@@ -80,12 +82,14 @@ export function NoteDialog(props: Props) {
   }
 
   return (
+    <>
     <Dialog open={open} onOpenChange={changeOpen}>
       {editing ? (
         <DropdownMenu>
           <DropdownMenuTrigger ref={menuTrigger} render={<Button variant="ghost" size="icon" aria-label={`Actions for note: ${props.note.question}`} />}><Ellipsis className="size-4" /></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => changeOpen(true)}><Pencil className="size-4" />Edit Note</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}><Trash2 className="size-4" />Delete</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
@@ -115,5 +119,7 @@ export function NoteDialog(props: Props) {
         </form>
       </DialogContent>
     </Dialog>
+    {editing && <DeleteNoteDialog note={props.note} open={deleteOpen} onOpenChange={setDeleteOpen} triggerRef={menuTrigger} />}
+    </>
   );
 }

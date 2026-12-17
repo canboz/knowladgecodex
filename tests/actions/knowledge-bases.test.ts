@@ -12,7 +12,7 @@ import * as schema from "../../src/db/schema";
 import type { CreateKnowledgeBaseInput, DeleteKnowledgeBaseInput, UpdateKnowledgeBaseInput } from "../../src/schemas/knowledge-base";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import type { CreateNoteInput, UpdateNoteInput } from "../../src/schemas/note";
+import type { CreateNoteInput, DeleteNoteInput, UpdateNoteInput } from "../../src/schemas/note";
 
 const requireModule = createRequire(import.meta.url);
 
@@ -53,7 +53,76 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
 
   const { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } = load("@/actions/knowledge-bases") as typeof import("../../src/actions/knowledge-bases");
   const { getKnowledgeBaseDashboard, getKnowledgeBaseDetailsForUser } = load("@/services/knowledge-bases") as typeof import("../../src/services/knowledge-bases");
-  const { createNote, updateNote } = load("@/actions/notes") as typeof import("../../src/actions/notes");
+  const { createNote, deleteNote, updateNote } = load("@/actions/notes") as typeof import("../../src/actions/notes");
+
+  await t.test("note deletion authenticates and validates before database access", async () => {
+    failDatabase = true;
+    for (const userId of [null, "pending_user"]) {
+      session = { isAuthenticated: false, userId };
+      const result = await deleteNote({ noteId: randomUUID() });
+      assert.ok(!result.success && result.code === "UNAUTHENTICATED");
+    }
+    session = { isAuthenticated: true, userId: "note_deleter" };
+    for (const input of [null, {}, { noteId: "invalid" }, { noteId: randomUUID(), userId: "forged" }, { noteId: randomUUID(), knowledgeBaseId: randomUUID() }]) {
+      const result = await deleteNote(input as DeleteNoteInput);
+      assert.ok(!result.success && result.code === "VALIDATION_ERROR");
+    }
+    assert.equal(revalidated.length, 0);
+    failDatabase = false;
+    assert.equal((await db.select().from(schema.notes)).length, 0);
+    session = { isAuthenticated: false, userId: null };
+  });
+
+  await t.test("note deletion checks parent ownership and updates lists and counts including the last note", async () => {
+    session = { isAuthenticated: true, userId: "note_deleter" };
+    const [owned, other] = await db.insert(schema.knowledgeBases).values([
+      { userId: "note_deleter", title: "Delete fixture" },
+      { userId: "another_owner", title: "Private fixture" },
+    ]).returning();
+    const [note, sibling, privateNote] = await db.insert(schema.notes).values([
+      { knowledgeBaseId: owned.id, question: "Delete?", answer: "Yes" },
+      { knowledgeBaseId: owned.id, question: "Last note?", answer: "Yes" },
+      { knowledgeBaseId: other.id, question: "Private?", answer: "Yes" },
+    ]).returning();
+    const before = await db.select().from(schema.notes);
+    const forbidden = await deleteNote({ noteId: privateNote.id });
+    const missing = await deleteNote({ noteId: randomUUID() });
+    assert.ok(!forbidden.success && forbidden.code === "NOT_FOUND");
+    assert.equal(JSON.stringify(forbidden), JSON.stringify(missing));
+    assert.deepEqual(await db.select().from(schema.notes), before);
+    assert.equal(revalidated.length, 0);
+    failDatabase = true;
+    const failed = await deleteNote({ noteId: note.id });
+    failDatabase = false;
+    assert.ok(!failed.success && failed.code === "DELETE_FAILED");
+    assert.ok(!JSON.stringify(failed).includes("secret"));
+    assert.deepEqual(await db.select().from(schema.notes), before);
+    assert.equal(revalidated.length, 0);
+    const result = await deleteNote({ noteId: note.id });
+    assert.ok(result.success && result.noteId === note.id);
+    assert.deepEqual(await db.select().from(schema.notes), [sibling, privateNote]);
+    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`, "/dashboard"]);
+    const dashboard = await getKnowledgeBaseDashboard("note_deleter");
+    assert.equal(dashboard.noteCount, 1);
+    assert.equal(dashboard.knowledgeBases[0].noteCount, 1);
+    assert.equal((await getKnowledgeBaseDetailsForUser("note_deleter", owned.id))?.notes.length, 1);
+    const repeated = await deleteNote({ noteId: note.id });
+    assert.ok(!repeated.success && repeated.code === "NOT_FOUND");
+    assert.equal(revalidated.length, 2);
+    assert.ok((await deleteNote({ noteId: sibling.id })).success);
+    const empty = await getKnowledgeBaseDetailsForUser("note_deleter", owned.id);
+    assert.ok(empty);
+    assert.equal(empty.notes.length, 0);
+    const emptyDashboard = await getKnowledgeBaseDashboard("note_deleter");
+    assert.equal(emptyDashboard.noteCount, 0);
+    assert.equal(emptyDashboard.populatedBaseCount, 0);
+    assert.equal(emptyDashboard.emptyBaseCount, 1);
+    assert.deepEqual(await db.select().from(schema.notes), [privateNote]);
+    await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, owned.id));
+    await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, other.id));
+    revalidated.length = 0;
+    session = { isAuthenticated: false, userId: null };
+  });
 
   await t.test("note edits authenticate and validate before database access", async () => {
     failDatabase = true;

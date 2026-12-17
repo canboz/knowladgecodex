@@ -2,8 +2,32 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
-import { createNoteSchema, updateNoteSchema, type CreateNoteInput, type CreateNoteResult, type UpdateNoteInput, type UpdateNoteResult } from "@/schemas/note";
-import { createNoteForUser, updateNoteForUser } from "@/services/notes";
+import { createNoteSchema, deleteNoteSchema, updateNoteSchema, type CreateNoteInput, type CreateNoteResult, type DeleteNoteInput, type DeleteNoteResult, type UpdateNoteInput, type UpdateNoteResult } from "@/schemas/note";
+import { createNoteForUser, deleteNoteForUser, updateNoteForUser } from "@/services/notes";
+
+export async function deleteNote(input: DeleteNoteInput): Promise<DeleteNoteResult> {
+  const { isAuthenticated, userId } = await auth();
+  if (!isAuthenticated || !userId) {
+    return { success: false, code: "UNAUTHENTICATED", message: "Your session has expired. Please sign in again." };
+  }
+  const parsed = deleteNoteSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, code: "VALIDATION_ERROR", message: "Invalid note. Refresh the page and try again." };
+  }
+  // Subscription enforcement remains deferred to billing.
+  let deleted: { id: string; knowledgeBaseId: string } | null;
+  try {
+    deleted = await deleteNoteForUser(userId, parsed.data);
+  } catch {
+    return { success: false, code: "DELETE_FAILED", message: "We couldn't delete your note. Please try again." };
+  }
+  if (!deleted) {
+    return { success: false, code: "NOT_FOUND", message: "This note is no longer available or you don't have permission to delete it." };
+  }
+  revalidatePath(`/knowledge-base/${deleted.knowledgeBaseId}`);
+  revalidatePath("/dashboard");
+  return { success: true, noteId: deleted.id };
+}
 
 export async function updateNote(input: UpdateNoteInput): Promise<UpdateNoteResult> {
   const { isAuthenticated, userId } = await auth();

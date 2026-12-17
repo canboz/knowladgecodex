@@ -36,8 +36,11 @@ and create the Dashboard plans/features. `src/services/billing.ts` provides
 server-only plan, feature, and subscription helpers. Free users can create up to
 three notes total across all knowledge bases. Pro's `unlimited_notes` feature
 removes this cap. Creation enforces ownership and quota in a serialized database
-transaction; deletion restores Free capacity. Existing notes remain readable,
-editable, and deletable after downgrade. AI generation is not implemented yet.
+transaction; deletion restores Free capacity. Downgrade preserves every note, but
+only the three oldest notes across the account can be read, edited, or used in
+quizzes. Creation time and UUID break ties consistently. Restricted notes expose
+only IDs and creation dates for deletion; no question or answer is sent to the
+client. Pro restores full access. AI generation is not implemented yet.
 
 ## Create a knowledge base
 

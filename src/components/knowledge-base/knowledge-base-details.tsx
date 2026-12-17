@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, BookOpen, FileText, FolderOpen, Sparkles, Zap } from "lucide-react";
 import { CreateNoteDialog } from "@/components/knowledge-base/create-note-dialog";
 import { NoteDialog } from "@/components/knowledge-base/note-dialog";
+import { DeleteRestrictedNoteButton } from "@/components/knowledge-base/delete-restricted-note-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { KnowledgeBaseDetails as Details } from "@/types/knowledge-base";
@@ -12,6 +13,7 @@ function formattedDate(date: Date) {
 
 export function KnowledgeBaseDetails({ knowledgeBase }: { knowledgeBase: Details }) {
   const noteCount = knowledgeBase.notes.length;
+  const restrictedCount = knowledgeBase.restrictedNotes.length;
 
   return (
     <main id="workspace-content" className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
@@ -34,6 +36,7 @@ export function KnowledgeBaseDetails({ knowledgeBase }: { knowledgeBase: Details
       </header>
 
       <section aria-labelledby="notes-title">
+        {restrictedCount > 0 && <div className="mb-5 rounded-xl border border-[#dedfce] bg-[#eff1e7] p-5 text-sm leading-6 text-stone-600">Free includes access to your three oldest notes across all knowledge bases. {restrictedCount} {restrictedCount === 1 ? "note in this knowledge base is" : "notes in this knowledge base are"} preserved and restricted. <Link href="/pricing" className="font-medium underline underline-offset-4">Upgrade to Pro to access all notes.</Link></div>}
         <div className="mb-5 flex items-center justify-between gap-3"><h2 id="notes-title" tabIndex={-1} className="text-lg font-medium tracking-tight">Your notes <span className="ml-1 text-sm text-stone-400">({noteCount})</span></h2><span className="text-xs text-stone-400">Newest first</span></div>
         {noteCount ? (
           <div className="grid items-start gap-5 lg:grid-cols-2">
@@ -52,10 +55,20 @@ export function KnowledgeBaseDetails({ knowledgeBase }: { knowledgeBase: Details
         ) : (
           <div className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-[#dcd9ce] bg-[#f8f7f2] px-5 py-12 text-center">
             <span className="mb-5 rounded-xl bg-[#eceee2] p-4 text-[#8d9877]"><BookOpen className="size-7" /></span>
-            <h3 className="text-xl font-medium tracking-tight">No notes yet.</h3>
-            <p className="mt-3 max-w-sm text-sm leading-6 text-stone-500">Your questions, discoveries, and ideas will live here. A little knowledge goes a long way.</p>
+            <h3 className="text-xl font-medium tracking-tight">{restrictedCount ? "No accessible notes in this knowledge base." : "No notes yet."}</h3>
+            <p className="mt-3 max-w-sm text-sm leading-6 text-stone-500">{restrictedCount ? "Your accessible notes may be in another knowledge base. Upgrade to access these preserved notes." : "Your questions, discoveries, and ideas will live here. A little knowledge goes a long way."}</p>
           </div>
         )}
+        {restrictedCount > 0 && <div className="mt-6 grid items-start gap-5 lg:grid-cols-2">
+          {knowledgeBase.restrictedNotes.map(note => (
+            <Card key={note.id} className="min-w-0 border border-[#e5e2d8] bg-[#f8f7f2] p-6 ring-0">
+              <h3 className="font-medium">Restricted note</h3>
+              <p className="text-sm text-stone-500">Your question and answer are preserved. Upgrade to Pro to view or edit this note.</p>
+              <p className="text-xs text-stone-400">Added <time dateTime={note.createdAt.toISOString()}>{formattedDate(note.createdAt)}</time></p>
+              <DeleteRestrictedNoteButton noteId={note.id} />
+            </Card>
+          ))}
+        </div>}
       </section>
     </main>
   );

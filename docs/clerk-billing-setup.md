@@ -107,8 +107,12 @@ silently turning into a plan grant. Keep the raw subscription resource server-si
   counts across owned bases, and inserts only below the limit using READ COMMITTED
   isolation. Simultaneous Free requests cannot create a fourth note. Unknown plans
   receive the Free cap unless Clerk explicitly grants the unlimited feature.
-  Downgrade never deletes notes or prevents editing/deletion; users above the cap
-  must reduce their total or upgrade before adding notes.
+  Downgrade preserves all notes but limits reading, editing, and quizzes to the
+  account's three oldest notes (`createdAt ASC, id ASC`), computed before filtering
+  by knowledge base. Restricted content is filtered in SQL and never sent to the
+  client; only ID/date placeholders and an ownership-checked delete action remain
+  available. Deleting an accessible note unlocks the next oldest across the account.
+  Users above the cap must reduce their total or upgrade before adding notes.
 - `/pricing` shows current plan and usage, responsive Free/Pro benefit cards,
   Clerk's pricing table, and a Clerk checkout upgrade button using the public Pro
   plan ID fetched from the Billing API. Prices and payments remain Clerk-managed.

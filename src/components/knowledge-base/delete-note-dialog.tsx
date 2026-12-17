@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Props = {
-  note: { id: string; question: string };
+  note: { id: string; question?: string };
   open: boolean;
   onOpenChange: (open: boolean) => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
@@ -62,7 +62,7 @@ export function DeleteNoteDialog({ note, open, onOpenChange, triggerRef }: Props
           <DialogTitle>Delete note?</DialogTitle>
           <DialogDescription>This will permanently delete the selected question and answer. This action cannot be undone.</DialogDescription>
         </DialogHeader>
-        <p className="max-h-36 overflow-y-auto whitespace-pre-wrap break-words text-sm text-stone-600">{note.question}</p>
+        {note.question && <p className="max-h-36 overflow-y-auto whitespace-pre-wrap break-words text-sm text-stone-600">{note.question}</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
           <Button ref={cancelRef} type="button" variant="outline" disabled={pending} onClick={() => changeOpen(false)}>Cancel</Button>

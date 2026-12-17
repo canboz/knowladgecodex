@@ -1,17 +1,26 @@
 import "server-only";
 
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, inArray, notInArray } from "drizzle-orm";
+import { accessibleNoteIds } from "@/db/queries/note-access";
 import { getDb } from "@/db";
 import { knowledgeBases, notes, type NewKnowledgeBase } from "@/db/schema";
 import type { KnowledgeBaseDashboard, KnowledgeBaseDetails } from "@/types/knowledge-base";
 
-export async function selectOwnedKnowledgeBaseDetails(userId: string, knowledgeBaseId: string): Promise<KnowledgeBaseDetails | null> {
-  const result = await getDb().query.knowledgeBases.findFirst({
+export async function selectOwnedKnowledgeBaseDetails(userId: string, knowledgeBaseId: string, limit: number | null): Promise<KnowledgeBaseDetails | null> {
+  const db = getDb();
+  const result = await db.query.knowledgeBases.findFirst({
     columns: { id: true, title: true, description: true, createdAt: true, updatedAt: true },
     where: and(eq(knowledgeBases.id, knowledgeBaseId), eq(knowledgeBases.userId, userId)),
-    with: { notes: { orderBy: [desc(notes.createdAt), desc(notes.id)] } },
   });
-  return result ?? null;
+  if (!result) return null;
+  const visibleNotes = await db.select().from(notes).where(and(
+    eq(notes.knowledgeBaseId, knowledgeBaseId), inArray(notes.id, accessibleNoteIds(userId, limit)),
+  )).orderBy(desc(notes.createdAt), desc(notes.id));
+  // Restricted content is never retrieved, rendered, or serialized to a Client Component.
+  const restrictedNotes = limit === null ? [] : await db.select({ id: notes.id, createdAt: notes.createdAt }).from(notes).where(and(
+    eq(notes.knowledgeBaseId, knowledgeBaseId), notInArray(notes.id, accessibleNoteIds(userId, limit)),
+  )).orderBy(desc(notes.createdAt), desc(notes.id));
+  return { ...result, notes: visibleNotes, restrictedNotes };
 }
 
 export async function insertKnowledgeBase(values: Pick<NewKnowledgeBase, "userId" | "title" | "description">) {

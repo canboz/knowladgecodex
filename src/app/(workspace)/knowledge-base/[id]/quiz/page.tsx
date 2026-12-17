@@ -30,11 +30,12 @@ async function QuizContent({ params }: Props) {
         <h1 className="break-words text-3xl font-medium tracking-tight">{knowledgeBase.title}</h1>
         <p className="mt-3 text-sm leading-7 text-stone-500">Practice one question at a time. Reveal each answer when you are ready.</p>
       </header>
-      {notes.length ? <QuizSession key={knowledgeBase.id} knowledgeBaseId={knowledgeBase.id} notes={notes} /> : (
+      {notes.length ? <QuizSession key={`${knowledgeBase.id}:${notes.map(note => note.id).join(":")}`} knowledgeBaseId={knowledgeBase.id} notes={notes} /> : (
         <Card className="items-center border border-dashed border-[#dcd9ce] bg-[#f8f7f2] px-6 py-12 text-center ring-0">
           <BookOpen className="size-8 text-[#7d8966]" />
-          <h2 className="text-xl font-medium">No notes to quiz yet</h2>
-          <p className="max-w-sm text-sm leading-6 text-stone-500">Add a question and answer to this knowledge base to start practicing.</p>
+          <h2 className="text-xl font-medium">No accessible notes to quiz</h2>
+          <p className="max-w-sm text-sm leading-6 text-stone-500">{knowledgeBase.restrictedNotes.length ? "Free includes only your three oldest notes across all knowledge bases. These notes are preserved and require Pro access." : "Add a question and answer to this knowledge base to start practicing."}</p>
+          {knowledgeBase.restrictedNotes.length > 0 && <Link href="/pricing" className={buttonVariants()}>Upgrade to Pro</Link>}
           <Link href={`/knowledge-base/${knowledgeBase.id}`} className={buttonVariants({ variant: "outline" })}>Back to notes</Link>
         </Card>
       )}

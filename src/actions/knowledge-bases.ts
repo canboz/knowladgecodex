@@ -83,5 +83,7 @@ export async function deleteKnowledgeBase(input: DeleteKnowledgeBaseInput): Prom
 
   revalidatePath("/dashboard");
   revalidatePath(`/knowledge-base/${deleted.id}`);
+  revalidatePath("/knowledge-base/[id]", "page");
+  revalidatePath("/knowledge-base/[id]/quiz", "page");
   return { success: true, knowledgeBaseId: deleted.id };
 }

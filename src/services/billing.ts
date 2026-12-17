@@ -1,7 +1,13 @@
 import "server-only";
 
 import { auth, clerkClient } from "@clerk/nextjs/server";
-import { BILLING_FEATURES, BILLING_PLANS, type BillingFeature, type SubscriptionPlan } from "@/lib/billing/config";
+import { BILLING_FEATURES, BILLING_PLANS, FREE_NOTE_LIMIT, type BillingFeature, type SubscriptionPlan } from "@/lib/billing/config";
+
+export async function getNoteAccessLimitForUser(userId: string): Promise<number | null> {
+  const billing = await getCurrentUserBilling();
+  if (!billing || billing.userId !== userId) throw new Error("Authenticated billing identity required.");
+  return billing.features[BILLING_FEATURES.unlimitedNotes] ? null : FREE_NOTE_LIMIT;
+}
 
 export type UserBilling = {
   userId: string;

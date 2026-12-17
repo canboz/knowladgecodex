@@ -42,7 +42,7 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
   await migrate(db, { migrationsFolder: "./drizzle" });
   let session: { isAuthenticated: boolean; userId: string | null } = { isAuthenticated: false, userId: null };
   let failDatabase = false;
-  const billingGrants = new Set<string>();
+  const billingGrants = new Set<string>(["user:unlimited_notes"]);
   const revalidated: string[] = [];
   const loaded = new Map<string, Record<string, unknown>>();
 
@@ -76,6 +76,7 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
   const { createNote, deleteNote, updateNote } = load("@/actions/notes") as typeof import("../../src/actions/notes");
 
   await t.test("Free quota spans bases, serializes competing creates, frees space on deletion, and exempts Pro", async () => {
+    billingGrants.clear();
     session = { isAuthenticated: true, userId: "quota_owner" };
     const [first, second, other] = await db.insert(schema.knowledgeBases).values([
       { userId: "quota_owner", title: "First" }, { userId: "quota_owner", title: "Second" },
@@ -107,6 +108,68 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
     const downgraded = await createNote(input);
     assert.ok(!downgraded.success && downgraded.code === "NOTE_LIMIT_REACHED");
     assert.equal((await getKnowledgeBaseDashboard("quota_owner")).noteCount, 5);
+    for (const base of [first, second, other]) await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, base.id));
+    billingGrants.add("user:unlimited_notes");
+    revalidated.length = 0;
+    session = { isAuthenticated: false, userId: null };
+  });
+
+  await t.test("downgrade preserves all notes but only the account's oldest three can be read or edited", async () => {
+    session = { isAuthenticated: true, userId: "downgrade_owner" };
+    const [first, second, other] = await db.insert(schema.knowledgeBases).values([
+      { userId: session.userId!, title: "First" }, { userId: session.userId!, title: "Second" },
+      { userId: "private_other_user", title: "Private" },
+    ]).returning();
+    const ids = [1, 2, 3, 4, 5].map(i => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    const timestamp = new Date("2020-01-01T00:00:00Z");
+    // Insert in reverse order and tie timestamps to verify deterministic global ordering.
+    const saved = await db.insert(schema.notes).values([4, 3, 2, 1, 0].map(i => ({
+      id: ids[i], knowledgeBaseId: i % 2 ? second.id : first.id,
+      question: `Secret question ${i}`, answer: `Secret answer ${i}`, createdAt: timestamp,
+    }))).returning();
+    const [otherNote] = await db.insert(schema.notes).values({ knowledgeBaseId: other.id, question: "Other secret", answer: "Other secret", createdAt: new Date("1900-01-01") }).returning();
+    assert.equal((await getKnowledgeBaseDetailsForUser(session.userId!, first.id))?.notes.length, 3);
+    billingGrants.clear();
+    const a = await getKnowledgeBaseDetailsForUser(session.userId!, first.id);
+    const b = await getKnowledgeBaseDetailsForUser(session.userId!, second.id);
+    assert.ok(a && b);
+    assert.deepEqual([...a.notes, ...b.notes].map(note => note.id).sort(), ids.slice(0, 3));
+    assert.deepEqual([...a.restrictedNotes, ...b.restrictedNotes].map(note => note.id).sort(), ids.slice(3));
+    assert.ok([...a.restrictedNotes, ...b.restrictedNotes].every(note => Object.keys(note).sort().join(",") === "createdAt,id"));
+    assert.ok(!JSON.stringify([a, b]).includes("Secret question 3"));
+    assert.ok(!JSON.stringify([a, b]).includes("Secret answer 4"));
+    // Quiz pages consume exactly this filtered notes payload.
+    const quizPayload = [...a.notes, ...b.notes].map(({ id, question, answer }) => ({ id, question, answer }));
+    assert.equal(quizPayload.length, 3);
+    assert.ok(!JSON.stringify(quizPayload).includes(ids[3]));
+    const before = revalidated.length;
+    const restrictedEdit = await updateNote({ noteId: ids[3], question: "Forged edit", answer: "No" });
+    const missingEdit = await updateNote({ noteId: randomUUID(), question: "Missing", answer: "No" });
+    assert.ok(!restrictedEdit.success && restrictedEdit.code === "NOT_FOUND");
+    assert.equal(JSON.stringify(restrictedEdit), JSON.stringify(missingEdit));
+    assert.equal(revalidated.length, before);
+    assert.deepEqual((await db.select().from(schema.notes)).filter(note => ids.includes(note.id)), saved);
+    const blocked = await createNote({ knowledgeBaseId: first.id, question: "Blocked", answer: "No" });
+    assert.ok(!blocked.success && blocked.code === "NOTE_LIMIT_REACHED");
+    billingGrants.add("user:unlimited_notes");
+    const restoredA = await getKnowledgeBaseDetailsForUser(session.userId!, first.id);
+    const restoredB = await getKnowledgeBaseDetailsForUser(session.userId!, second.id);
+    assert.ok(restoredA && restoredB);
+    assert.equal(restoredA.notes.length + restoredB.notes.length, 5);
+    assert.equal(restoredA.restrictedNotes.length + restoredB.restrictedNotes.length, 0);
+    billingGrants.clear();
+    const forbiddenDelete = await deleteNote({ noteId: otherNote.id });
+    assert.ok(!forbiddenDelete.success && forbiddenDelete.code === "NOT_FOUND");
+    const deleted = await deleteNote({ noteId: ids[4] });
+    assert.ok(deleted.success && deleted.noteId === ids[4]);
+    assert.ok(!JSON.stringify(deleted).includes("Secret"));
+    // Removing an accessible note promotes the next oldest, even from another base.
+    assert.ok((await deleteNote({ noteId: ids[0] })).success);
+    const promoted = await getKnowledgeBaseDetailsForUser(session.userId!, second.id);
+    assert.ok(promoted?.notes.some(note => note.id === ids[3]));
+    assert.ok((await updateNote({ noteId: ids[3], question: "Now accessible", answer: "Yes" })).success);
+    billingGrants.add("user:unlimited_notes");
+    assert.equal((await getKnowledgeBaseDetailsForUser(session.userId!, second.id))?.restrictedNotes.length, 0);
     for (const base of [first, second, other]) await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, base.id));
     revalidated.length = 0;
     session = { isAuthenticated: false, userId: null };
@@ -158,14 +221,14 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
     const result = await deleteNote({ noteId: note.id });
     assert.ok(result.success && result.noteId === note.id);
     assert.deepEqual(await db.select().from(schema.notes), [sibling, privateNote]);
-    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`, "/dashboard", "/pricing", "/billing"]);
+    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`, "/knowledge-base/[id]", "/knowledge-base/[id]/quiz", "/dashboard", "/pricing", "/billing"]);
     const dashboard = await getKnowledgeBaseDashboard("note_deleter");
     assert.equal(dashboard.noteCount, 1);
     assert.equal(dashboard.knowledgeBases[0].noteCount, 1);
     assert.equal((await getKnowledgeBaseDetailsForUser("note_deleter", owned.id))?.notes.length, 1);
     const repeated = await deleteNote({ noteId: note.id });
     assert.ok(!repeated.success && repeated.code === "NOT_FOUND");
-    assert.equal(revalidated.length, 4);
+    assert.equal(revalidated.length, 6);
     assert.ok((await deleteNote({ noteId: sibling.id })).success);
     const empty = await getKnowledgeBaseDetailsForUser("note_deleter", owned.id);
     assert.ok(empty);
@@ -227,14 +290,14 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
     assert.equal(saved.createdAt.getTime(), note.createdAt.getTime());
     assert.ok(saved.updatedAt > note.updatedAt);
     assert.equal((await getKnowledgeBaseDetailsForUser("note_editor", owned.id))?.notes[0].answer, saved.answer);
-    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`]);
+    assert.deepEqual(revalidated, [`/knowledge-base/${owned.id}`, `/knowledge-base/${owned.id}/quiz`]);
     failDatabase = true;
     const failed = await updateNote({ ...input, answer: "Should not persist" });
     failDatabase = false;
     assert.ok(!failed.success && failed.code === "UPDATE_FAILED");
     assert.ok(!JSON.stringify(failed).includes("secret"));
     assert.deepEqual(await db.select().from(schema.notes).where(eq(schema.notes.id, note.id)), [saved]);
-    assert.equal(revalidated.length, 1);
+    assert.equal(revalidated.length, 2);
     await db.delete(schema.knowledgeBases).where(eq(schema.knowledgeBases.id, owned.id));
     const deleted = await updateNote(input);
     assert.ok(!deleted.success && deleted.code === "NOT_FOUND");
@@ -496,10 +559,10 @@ test("Knowledge Base mutations and owner-scoped queries", async (t) => {
     assert.equal(after.knowledgeBases.length, before.knowledgeBases.length - 1);
     assert.equal(after.noteCount, before.noteCount - 2);
     assert.equal(after.populatedBaseCount, before.populatedBaseCount - 1);
-    assert.deepEqual(revalidated.slice(invalidationsBefore), ["/dashboard", `/knowledge-base/${base.id}`]);
+    assert.deepEqual(revalidated.slice(invalidationsBefore), ["/dashboard", `/knowledge-base/${base.id}`, "/knowledge-base/[id]", "/knowledge-base/[id]/quiz"]);
     const again = await deleteKnowledgeBase({ knowledgeBaseId: base.id });
     assert.ok(!again.success && again.code === "NOT_FOUND");
-    assert.equal(revalidated.length, invalidationsBefore + 2);
+    assert.equal(revalidated.length, invalidationsBefore + 4);
   });
 
   await t.test("delete supports bases with no notes", async () => {

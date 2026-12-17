@@ -4,6 +4,7 @@ import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { knowledgeBases, notes } from "@/db/schema";
 import type { CreateNoteInput, UpdateNoteInput } from "@/schemas/note";
+import { accessibleNoteIds } from "@/db/queries/note-access";
 
 export async function deleteOwnedNote(userId: string, noteId: string) {
   const db = getDb();
@@ -15,12 +16,13 @@ export async function deleteOwnedNote(userId: string, noteId: string) {
   return deleted ?? null;
 }
 
-export async function updateOwnedNote(userId: string, input: UpdateNoteInput) {
+export async function updateOwnedNote(userId: string, input: UpdateNoteInput, limit: number | null) {
   const db = getDb();
   // Authorize the parent within the UPDATE; never trust a client-supplied owner.
   const [updated] = await db.update(notes).set({ question: input.question, answer: input.answer })
     .where(and(
       eq(notes.id, input.noteId),
+      inArray(notes.id, accessibleNoteIds(userId, limit)),
       inArray(notes.knowledgeBaseId, db.select({ id: knowledgeBases.id }).from(knowledgeBases).where(eq(knowledgeBases.userId, userId))),
     ))
     .returning({ id: notes.id, knowledgeBaseId: notes.knowledgeBaseId });

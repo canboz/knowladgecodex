@@ -25,6 +25,9 @@ export async function deleteNote(input: DeleteNoteInput): Promise<DeleteNoteResu
     return { success: false, code: "NOT_FOUND", message: "This note is no longer available or you don't have permission to delete it." };
   }
   revalidatePath(`/knowledge-base/${deleted.knowledgeBaseId}`);
+  // Deleting an accessible note may unlock an older restricted note in any base.
+  revalidatePath("/knowledge-base/[id]", "page");
+  revalidatePath("/knowledge-base/[id]/quiz", "page");
   revalidatePath("/dashboard");
   revalidatePath("/pricing");
   revalidatePath("/billing");
@@ -51,6 +54,7 @@ export async function updateNote(input: UpdateNoteInput): Promise<UpdateNoteResu
     return { success: false, code: "NOT_FOUND", message: "This note is no longer available or you don't have permission to edit it." };
   }
   revalidatePath(`/knowledge-base/${updated.knowledgeBaseId}`);
+  revalidatePath(`/knowledge-base/${updated.knowledgeBaseId}/quiz`);
   return { success: true, noteId: updated.id };
 }
 
